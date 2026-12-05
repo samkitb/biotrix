@@ -228,3 +228,10 @@ __marimo__/
 !.env.example
 .venv/
 data/
+
+# runtime
+backend/.secrets/
+recordings/
+frontend/node_modules/
+frontend/.next/
+!frontend/src/lib/
