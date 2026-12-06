@@ -9,8 +9,8 @@ import "@fontsource/jetbrains-mono/700.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Wearer Integrity · Sensor Bio",
-  description: "Passive wearer verification and tamper-evident chain of custody for clinical-grade wear.",
+  title: "Biotrix · Reference Client for Sensor Bio V2",
+  description: "Reference client for the Biotrix SDK: continuous wearer identity and an Ed25519 chain of custody on Sensor Bio V2 raw PPG.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
