@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, type MutableRefObject } from "react";
-import { C, lerp, mix, RGB_CRIMSON, RGB_CYAN } from "@/lib/colors";
+import { C, lerp, mix, RGB_BAD, RGB_OK } from "@/lib/colors";
 import type { Frame } from "@/lib/types";
 
 const N = 50;
@@ -77,12 +77,12 @@ export function PulseGhost({ frameRef, templateRef }: { frameRef: MutableRefObje
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, H);
-      const waveH = Math.max(56, H * 0.22);
+      const waveH = Math.max(36, Math.min(64, H * 0.2));
       const topH = H - waveH - 8;
       const padX = 28, padT = 18;
 
       // grid
-      ctx.strokeStyle = "rgba(255,255,255,0.035)"; ctx.lineWidth = 1;
+      ctx.strokeStyle = C.border; ctx.lineWidth = 1;
       ctx.beginPath();
       for (let x = padX; x <= W - padX; x += (W - 2 * padX) / 10) { ctx.moveTo(x, padT); ctx.lineTo(x, topH); }
       for (let i = 0; i <= 4; i++) { const y = padT + ((topH - padT) * i) / 4; ctx.moveTo(padX, y); ctx.lineTo(W - padX, y); }
@@ -94,7 +94,7 @@ export function PulseGhost({ frameRef, templateRef }: { frameRef: MutableRefObje
 
       const status = f?.status;
       const divergence = haveTpl && f?.confidence != null ? 1 - Math.max(0, Math.min(100, confCur)) / 100 : 0;
-      const liveColor = status === "UNVERIFIED_WEARER" ? C.crimson : status === "MOTION_GATED" ? C.amber : "#E8FDFF";
+      const liveColor = status === "UNVERIFIED_WEARER" ? C.bad : status === "MOTION_GATED" ? C.warn : C.ok;
 
       if (haveTpl) {
         const s = smooth(tplCur);
@@ -103,8 +103,9 @@ export function PulseGhost({ frameRef, templateRef }: { frameRef: MutableRefObje
           const l = smooth(liveCur);
           for (let i = 0; i < s.length - 1; i++) {
             const d = Math.min(1, Math.abs(l[i] - s[i]) / 1.5);
-            ctx.fillStyle = mix(RGB_CYAN, RGB_CRIMSON, 0.65 * divergence + 0.35 * d);
-            ctx.globalAlpha = 0.28;
+            const flare = status === "UNVERIFIED_WEARER" ? 1 : 0.65 * divergence + 0.35 * d;
+            ctx.fillStyle = mix(RGB_OK, RGB_BAD, flare);
+            ctx.globalAlpha = status === "UNVERIFIED_WEARER" ? 0.14 + 0.14 * d + 0.05 * Math.sin(now / 220) : 0.06 + 0.1 * d;
             ctx.beginPath();
             ctx.moveTo(X(i, s.length), Y(s[i])); ctx.lineTo(X(i + 1, s.length), Y(s[i + 1]));
             ctx.lineTo(X(i + 1, s.length), Y(l[i + 1])); ctx.lineTo(X(i, s.length), Y(l[i]));
@@ -114,52 +115,49 @@ export function PulseGhost({ frameRef, templateRef }: { frameRef: MutableRefObje
         }
         // ghost silhouette
         ctx.save();
-        ctx.shadowColor = C.cyan; ctx.shadowBlur = 24;
+        ctx.lineJoin = "round"; ctx.lineCap = "round";
         ctx.beginPath();
         s.forEach((v, i) => (i ? ctx.lineTo(X(i, s.length), Y(v)) : ctx.moveTo(X(i, s.length), Y(v))));
-        ctx.strokeStyle = "rgba(0,240,255,0.55)"; ctx.lineWidth = 5; ctx.stroke();
+        ctx.strokeStyle = "rgba(100,116,139,0.28)"; ctx.lineWidth = 7; ctx.stroke();
         ctx.lineTo(X(s.length - 1, s.length), Y(yMin)); ctx.lineTo(X(0, s.length), Y(yMin)); ctx.closePath();
-        ctx.fillStyle = "rgba(0,240,255,0.06)"; ctx.fill();
+        ctx.fillStyle = "rgba(16,185,129,0.05)"; ctx.fill();
         ctx.restore();
       }
 
       if (haveLive) {
         const l = smooth(liveCur);
         ctx.save();
-        ctx.shadowColor = liveColor; ctx.shadowBlur = 10;
-        ctx.beginPath();
+                ctx.beginPath();
         l.forEach((v, i) => (i ? ctx.lineTo(X(i, l.length), Y(v)) : ctx.moveTo(X(i, l.length), Y(v))));
-        ctx.strokeStyle = liveColor; ctx.lineWidth = 2; ctx.lineJoin = "round"; ctx.stroke();
+        ctx.strokeStyle = liveColor; ctx.lineWidth = 2.25; ctx.lineJoin = "round"; ctx.stroke();
         ctx.restore();
       }
 
       // labels
-      ctx.font = "10px 'JetBrains Mono', monospace"; ctx.textBaseline = "top";
-      ctx.fillStyle = "rgba(0,240,255,0.7)";
-      if (haveTpl) ctx.fillText("◼ ENROLLED TEMPLATE (GHOST)", padX, 4);
-      ctx.fillStyle = liveColor; ctx.globalAlpha = 0.9;
-      if (haveLive) ctx.fillText("━ LIVE BEAT", padX + 220, 4);
-      ctx.globalAlpha = 1;
+      ctx.font = "500 11px Inter, system-ui, sans-serif"; ctx.textBaseline = "top";
+      if (haveTpl) { ctx.fillStyle = "rgba(100,116,139,0.45)"; ctx.fillRect(padX, 6, 14, 5); ctx.fillStyle = "#64748B"; ctx.fillText("Enrolled template", padX + 20, 3); }
+      if (haveLive) { ctx.fillStyle = liveColor; ctx.fillRect(padX + 150, 7, 14, 2.5); ctx.fillStyle = "#64748B"; ctx.fillText("Live beat", padX + 170, 3); }
 
       // empty-state prompts
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.font = "12px 'JetBrains Mono', monospace";
+      ctx.font = "13px Inter, system-ui, sans-serif";
       if (!haveLive) {
-        ctx.fillStyle = "rgba(160,170,185,0.7)";
-        const msg = !f ? "AWAITING SIGNAL…" : status === "NO_PULSE" ? "NO PULSE DETECTED" : "ACQUIRING SIGNAL…";
+        ctx.fillStyle = "#94A3B8";
+        const msg = !f ? "Awaiting signal…" : status === "NO_PULSE" ? "No pulse detected" : "Acquiring signal…";
         ctx.fillText(msg, W / 2, (padT + topH) / 2);
       } else if (!haveTpl) {
-        ctx.fillStyle = "rgba(0,240,255,0.85)";
+        ctx.fillStyle = "#475569";
         ctx.fillText("Enroll the wearer to lock a template", W / 2, padT + 22);
       }
       ctx.textAlign = "left";
 
       // waveform strip
       const wy0 = H - waveH, wy1 = H - 4;
-      ctx.fillStyle = "rgba(255,255,255,0.02)"; ctx.fillRect(padX, wy0, W - 2 * padX, wy1 - wy0);
-      ctx.fillStyle = "rgba(160,170,185,0.6)"; ctx.textBaseline = "top";
-      ctx.font = "9px 'JetBrains Mono', monospace";
-      ctx.fillText("RAW PPG · FILTERED · 5 s", padX + 6, wy0 + 4);
+      ctx.fillStyle = "#F8FAFC"; ctx.fillRect(padX, wy0, W - 2 * padX, wy1 - wy0);
+      ctx.strokeStyle = C.border; ctx.strokeRect(padX + 0.5, wy0 + 0.5, W - 2 * padX - 1, wy1 - wy0 - 1);
+      ctx.fillStyle = "#94A3B8"; ctx.textBaseline = "top";
+      ctx.font = "10px Inter, system-ui, sans-serif";
+      ctx.fillText("Raw PPG · filtered · 5 s", padX + 6, wy0 + 4);
       if (buf.length >= WAVE_N) {
         const p = Math.min(1, (now - arrival) / 1000);
         const endF = buf.length - 50 * (1 - p); // fractional end index
@@ -174,8 +172,8 @@ export function PulseGhost({ frameRef, templateRef }: { frameRef: MutableRefObje
           const y = wy0 + 14 + (1 - (buf[k] + 1) / 2) * (wy1 - wy0 - 20);
           if (first) { ctx.moveTo(x, y); first = false; } else ctx.lineTo(x, y);
         }
-        ctx.strokeStyle = status === "MOTION_GATED" ? C.amber : "rgba(0,240,255,0.75)";
-        ctx.shadowColor = ctx.strokeStyle as string; ctx.shadowBlur = 6; ctx.lineWidth = 1.25; ctx.stroke();
+        ctx.strokeStyle = status === "MOTION_GATED" ? C.warn : "#475569";
+        ctx.lineWidth = 1.25; ctx.stroke();
         ctx.restore();
       }
     };
@@ -184,7 +182,7 @@ export function PulseGhost({ frameRef, templateRef }: { frameRef: MutableRefObje
   }, [frameRef, templateRef]);
 
   return (
-    <div ref={wrapRef} className="relative h-[360px] w-full overflow-hidden">
+    <div ref={wrapRef} className="relative h-full min-h-0 w-full overflow-hidden">
       <canvas ref={canvasRef} className="absolute inset-0" />
     </div>
   );

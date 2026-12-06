@@ -168,6 +168,7 @@ export const mockApi = {
   swap: async (w?: "A" | "B") => { st.sim_wearer = w ?? (st.sim_wearer === "A" ? "B" : "A"); pushState(); return delay({ wearer: st.sim_wearer }); },
   motion: async (s = 4) => { motionUntil = Date.now() + s * 1000; return delay({ ok: true }); },
   chain: async () => delay({ public_key_hex: PUB, length: chain.length, blocks: chain.slice(-50) }),
+  exportChain: async () => delay({ public_key_hex: PUB, blocks: chain.slice() }),
   verify: async (): Promise<ChainVerify> => {
     let broken = false;
     const blocks = chain.map((b) => {

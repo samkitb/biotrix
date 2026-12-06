@@ -28,7 +28,11 @@ from .config import DEFAULT_SNR_GATE_DB, DEFAULT_VERIFY_THRESHOLD, FS
 N_BEAT = 50
 BUFFER_MS = 10_000
 HISTORY_MS = 30_000
-EMA_ALPHA = 0.35
+EMA_ALPHA = 0.5
+# Match confidence = CONF_CEIL * (cos / enrolled_self_cos) ** CONF_POWER, clipped to [0, CONF_CEIL].
+# Calibrated on SIM wearers: enrolled A -> ~97, imposter B (cos ~0.55) -> ~35.
+CONF_CEIL = 98.0
+CONF_POWER = 1.6
 _SOS = butter(3, [0.5, 8.0], btype="bandpass", fs=FS, output="sos")
 
 
@@ -307,8 +311,8 @@ class SignalEngine:
             tp = self.template
             live = zscore(np.mean(win, axis=0))
             sim = cosine(tp.R @ live, tp.v_proj)
-            zz = (tp.mu_g - sim) / tp.sd_g
-            conf = 100.0 / (1.0 + float(np.exp(np.clip(zz - 4.0, -50, 50))))
+            ratio = max(sim, 0.0) / max(tp.mu_g, 1e-6)
+            conf = float(np.clip(CONF_CEIL * min(ratio, 1.0) ** CONF_POWER, 0.0, CONF_CEIL))
             self.ema = conf if self.ema is None else EMA_ALPHA * conf + (1 - EMA_ALPHA) * self.ema
             self.last_sim = sim
             out["similarity"] = round(sim, 4)

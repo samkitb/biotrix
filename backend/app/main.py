@@ -302,13 +302,42 @@ async def recordings():
     return {"files": replay.list_recordings()}
 
 
+def _sim_enroll(req: "EnrollReq") -> dict:
+    """SIM_DEMO: the enrolled participant is wearer A by definition.
+
+    Previously enrollment captured whatever wearer was streaming, so enrolling while the sim was on
+    B made the imposter the template (B then 'verified' at cosine 1.000). We now switch the sim back to
+    A and build the template from a clean, motion-free 20 s capture of wearer A in a scratch engine.
+    """
+    S.sim_wearer = "A"
+    if S.sim:
+        S.sim.set_wearer("A")
+    scratch_sim = Sim(start_ms=0, wearer="A")
+    scratch_sim.random_bursts = False
+    scratch = SignalEngine(S.engine.verify_threshold, S.engine.snr_gate_db)
+    t = 0.0
+    for _ in range(20 * 5):
+        scratch.add_packet(scratch_sim.next_packet())
+        t = scratch_sim.cursor_ms
+        if int(t) % 1000 == 0:
+            scratch.update(t)
+    res = scratch.enroll(req.seconds, req.participant_id, req.salt, now_ms=t)
+    S.engine.template = scratch.template
+    S.engine.ema = None
+    S.engine.last_sim = None
+    return res
+
+
 @app.post("/api/enroll")
 async def enroll(req: Optional[EnrollReq] = Body(default=None)):
     req = req or EnrollReq()
     if not (3 <= req.seconds <= 30):
         raise HTTPException(400, "seconds must be 3..30")
     try:
-        res = S.engine.enroll(req.seconds, req.participant_id, req.salt)
+        if S.mode == "SIM_DEMO":
+            res = _sim_enroll(req)
+        else:
+            res = S.engine.enroll(req.seconds, req.participant_id, req.salt)
     except NotEnoughBeats as e:
         raise HTTPException(409, str(e))
     await _push_state()

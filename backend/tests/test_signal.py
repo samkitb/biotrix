@@ -42,8 +42,32 @@ def test_swap_to_B_unverified_within_8s():
     assert drive(eng, sim, 10)[-1]["confidence"] >= 85
     sim.set_wearer("B")
     frames = drive(eng, sim, 8)
-    assert frames[-1]["confidence"] < 30
+    assert 25 <= frames[-1]["confidence"] <= 55
+    assert frames[-1]["similarity"] < 0.8
     assert frames[-1]["status"] == "UNVERIFIED_WEARER"
+
+
+@pytest.mark.parametrize("seed", [1, 2, 3, 4, 5])
+def test_wearer_A_verified_B_quarantined_across_seeds(seed):
+    eng, sim = SignalEngine(), make_sim(seed=seed)
+    drive(eng, sim, 15)
+    eng.enroll(12, now_ms=sim.cursor_ms)
+    a = drive(eng, sim, 10)[-1]
+    assert a["status"] == "VERIFIED" and 88 <= a["confidence"] <= 98
+    sim.set_wearer("B")
+    b = drive(eng, sim, 10)[-1]
+    assert b["status"] == "UNVERIFIED_WEARER" and 25 <= b["confidence"] <= 55 and b["confidence"] < 60
+    sim.set_wearer("A")
+    assert drive(eng, sim, 10)[-1]["status"] == "VERIFIED"
+
+
+def test_A_and_B_morphologies_are_distinct():
+    from app.sim import WEARERS, pulse
+    phi = np.linspace(0, 1, 200, endpoint=False)
+    a = np.array([pulse(p, WEARERS["A"]) for p in phi])
+    b = np.array([pulse(p, WEARERS["B"]) for p in phi])
+    assert cosine(a - a.mean(), b - b.mean()) < 0.8
+    assert np.argmax(a) < np.argmax(b)           # A has the faster systolic upstroke
 
 
 def test_motion_burst_is_gated_and_freezes_ema():

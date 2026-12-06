@@ -26,9 +26,22 @@ def test_mode_switch_and_errors(client):
     assert any(f["name"] == "sample_sim_session.jsonl" for f in client.get("/api/recordings").json()["files"])
 
 
-def test_enroll_409_then_ok_and_clear(client):
+def test_enroll_409_without_signal_outside_sim(client):
+    client.post("/api/mode", json={"mode": "LIVE"})
     assert client.post("/api/enroll", json={}).status_code == 409
     assert client.post("/api/enroll").status_code == 409
+    main.S.close_recording()
+
+
+def test_sim_enroll_while_imposter_streaming_locks_wearer_A(client):
+    """Regression: enrolling while sim wearer B streamed used to make B the template."""
+    client.post("/api/sim/swap", json={"wearer": "B"})
+    r = client.post("/api/enroll", json={"participant_id": "SUBJ-01"})
+    assert r.status_code == 200 and r.json()["n_beats"] >= 6
+    assert client.get("/api/state").json()["sim_wearer"] == "A"
+
+
+def test_enroll_ok_and_clear(client):
     sim = main.S.sim                          # feed simulated packets directly, no sleeping
     sim.random_bursts = False
     for _ in range(60):

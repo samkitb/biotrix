@@ -14,17 +14,17 @@ export const HEATMAP_GEOM = { LABEL_W, HEAD_H, ROW_H };
 
 function cellColor(code: string, score: number | null, thr: number): string {
   switch (code) {
-    case "0": return "#15181F";
-    case "1": { const a = 0.18 + 0.5 * Math.min(1, Math.max(0, (score ?? 0) / Math.max(thr, 0.1))); return `rgba(0,240,255,${a.toFixed(2)})`; }
-    case "2": return "#FF2A5F";
-    case "3": return "rgba(167,139,250,0.35)";
-    case "4": return "#FF5C84";
-    default: return "#15181F";
+    case "0": return "#F1F5F9";
+    case "1": { const a = 0.18 + 0.5 * Math.min(1, Math.max(0, (score ?? 0) / Math.max(thr, 0.1))); return `rgba(16,185,129,${a.toFixed(2)})`; }
+    case "2": return "#F59E0B";
+    case "3": return "rgba(139,92,246,0.30)";
+    case "4": return "#EF4444";
+    default: return "#F1F5F9";
   }
 }
 
 const CODE_NAMES: Record<string, string> = {
-  "0": "OFF-WRIST", "1": "WORN", "2": "WORN · FLAGGED", "3": "SWAPPED · not flagged", "4": "SWAPPED · FLAGGED",
+  "0": "Off-wrist", "1": "Worn", "2": "Worn · flagged", "3": "Swapped · not flagged", "4": "Swapped · flagged",
 };
 
 export function Heatmap({ cohort, swap, pulse, onArc }: {
@@ -62,9 +62,9 @@ export function Heatmap({ cohort, swap, pulse, onArc }: {
       const y = HEAD_H + r * ROW_H;
       ctx.globalAlpha = b.eligible ? 1 : 0.4;
       ctx.font = "10px 'JetBrains Mono', monospace";
-      ctx.fillStyle = "#cfd5e2"; ctx.textAlign = "left";
+      ctx.fillStyle = "#0F172A"; ctx.textAlign = "left";
       ctx.fillText(b.label, 4, y + ROW_H / 2);
-      ctx.fillStyle = "#6b7280"; ctx.font = "9px 'JetBrains Mono', monospace";
+      ctx.fillStyle = "#64748B"; ctx.font = "9px 'JetBrains Mono', monospace";
       const bl = b.baseline;
       ctx.fillText(
         `${bl.resting_hr == null ? "--" : bl.resting_hr.toFixed(0)}bpm ${bl.hrv_ms == null ? "--" : bl.hrv_ms.toFixed(0)}ms ${bl.resp_rate == null ? "--" : bl.resp_rate.toFixed(1)}br`,
@@ -84,19 +84,19 @@ export function Heatmap({ cohort, swap, pulse, onArc }: {
     ctx.textAlign = "left";
     for (let d = 0; d < 14; d++) {
       const x = gx(d * 24);
-      ctx.strokeStyle = d === 7 ? "rgba(255,255,255,0.55)" : "rgba(255,255,255,0.12)";
+      ctx.strokeStyle = d === 7 ? "#64748B" : "#E2E8F0";
       ctx.lineWidth = d === 7 ? 1.5 : 1;
       ctx.beginPath(); ctx.moveTo(x, HEAD_H - 14); ctx.lineTo(x, H - 8); ctx.stroke();
-      ctx.fillStyle = "#8a93a6"; ctx.font = "9px 'JetBrains Mono', monospace";
+      ctx.fillStyle = "#64748B"; ctx.font = "9px 'JetBrains Mono', monospace";
       ctx.fillText((cohort.days[d] ?? "").slice(5), x + 3, HEAD_H - 6);
     }
-    ctx.font = "10px 'JetBrains Mono', monospace";
-    ctx.fillStyle = "#9aa3b5";
-    ctx.fillText("WEEK 1 · BASELINE (fit + calibrate)", gx(0) + 3, 10);
-    ctx.fillStyle = C.amber;
-    ctx.fillText("WEEK 2 · TEST WEEK", gx(168) + 6, 10);
-    ctx.fillStyle = "#6b7280"; ctx.font = "9px 'JetBrains Mono', monospace";
-    ctx.fillText("BAND   rest HR / HRV / resp", 4, HEAD_H - 6);
+    ctx.font = "500 11px Inter, system-ui, sans-serif";
+    ctx.fillStyle = "#475569";
+    ctx.fillText("Week 1 · Baseline (fit + calibrate)", gx(0) + 3, 10);
+    ctx.fillStyle = "#B45309";
+    ctx.fillText("Week 2 · Test week", gx(168) + 6, 10);
+    ctx.fillStyle = "#64748B"; ctx.font = "10px Inter, system-ui, sans-serif";
+    ctx.fillText("Band · rest HR / HRV / resp", 4, HEAD_H - 6);
   }, [cohort, rows, w, H, cw]);
 
   useEffect(() => {
@@ -132,13 +132,13 @@ export function Heatmap({ cohort, swap, pulse, onArc }: {
     <div ref={wrapRef} className="relative w-full overflow-hidden" style={{ height: H }} onMouseMove={onMove} onMouseLeave={() => setTip(null)}>
       <canvas ref={canvasRef} className="absolute left-0 top-0" />
       {swap && (
-        <div className={`pointer-events-none absolute rounded-sm border border-[#FF2A5F] ${pulse ? "animate-pulse" : ""}`}
-          style={{ left: LABEL_W + swap.start * cw - 1, width: (swap.end - swap.start) * cw + 2, top: HEAD_H + swap.bandIdx * ROW_H, height: ROW_H, boxShadow: "0 0 18px rgba(255,42,95,0.8)" }} />
+        <div className={`pointer-events-none absolute rounded-sm border-2 border-red-500 ${pulse ? "animate-pulse" : ""}`}
+          style={{ left: LABEL_W + swap.start * cw - 1, width: (swap.end - swap.start) * cw + 2, top: HEAD_H + swap.bandIdx * ROW_H, height: ROW_H, boxShadow: "0 0 0 3px rgba(239,68,68,0.15)" }} />
       )}
       {tip && (
-        <div className="mono pointer-events-none absolute z-20 rounded-sm border border-[#2A2F3A] bg-[#0B0D12]/95 px-2 py-1.5 text-[10px] leading-4 text-zinc-300 shadow-lg"
+        <div className="pointer-events-none absolute z-20 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] leading-4 text-slate-600 shadow-md"
           style={{ left: Math.min(tip.x, w - 200), top: tip.y }}>
-          {tip.text.map((t, i) => <div key={i} className={i === 0 ? "font-bold text-zinc-100" : ""}>{t}</div>)}
+          {tip.text.map((t, i) => <div key={i} className={i === 0 ? "font-semibold text-slate-900" : ""}>{t}</div>)}
         </div>
       )}
     </div>

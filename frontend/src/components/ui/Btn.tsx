@@ -1,21 +1,22 @@
 "use client";
 import type { ButtonHTMLAttributes } from "react";
 
-type Tone = "cyan" | "amber" | "crimson" | "neutral";
-const TONES: Record<Tone, string> = {
-  cyan: "border-[#00F0FF]/40 text-[#00F0FF] hover:bg-[#00F0FF]/10 hover:shadow-[0_0_14px_rgba(0,240,255,0.25)]",
-  amber: "border-[#FFB020]/40 text-[#FFB020] hover:bg-[#FFB020]/10 hover:shadow-[0_0_14px_rgba(255,176,32,0.25)]",
-  crimson: "border-[#FF2A5F]/40 text-[#FF2A5F] hover:bg-[#FF2A5F]/10 hover:shadow-[0_0_14px_rgba(255,42,95,0.25)]",
-  neutral: "border-[#2A2F3A] text-zinc-300 hover:bg-white/5",
+type Variant = "primary" | "secondary" | "danger" | "warn" | "ghost";
+const V: Record<Variant, string> = {
+  primary: "bg-slate-900 text-white border-slate-900 hover:bg-slate-800",
+  secondary: "bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:border-slate-300",
+  danger: "bg-white text-red-600 border-red-200 hover:bg-red-50",
+  warn: "bg-white text-amber-700 border-amber-200 hover:bg-amber-50",
+  ghost: "bg-transparent text-slate-500 border-transparent hover:bg-slate-100 hover:text-slate-800",
 };
 
-export function Btn({ tone = "neutral", small, className = "", ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { tone?: Tone; small?: boolean }) {
+export function Btn({ variant = "secondary", small, className = "", ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; small?: boolean }) {
   return (
     <button
       {...p}
-      className={`mono rounded-sm border bg-black/30 uppercase tracking-widest transition disabled:cursor-not-allowed disabled:opacity-40 ${
-        small ? "px-2 py-1 text-[10px]" : "px-3 py-1.5 text-[11px]"
-      } ${TONES[tone]} ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border font-medium shadow-xs transition disabled:cursor-not-allowed disabled:opacity-45 ${
+        small ? "h-7 px-2.5 text-xs" : "h-8 px-3 text-[13px]"
+      } ${V[variant]} ${className}`}
     />
   );
 }

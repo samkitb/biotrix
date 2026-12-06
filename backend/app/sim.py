@@ -9,15 +9,29 @@ FS = 50
 PACKET_SAMPLES = 10
 DEVICE_ID = "SIM-BAND-01"
 
+# Distinct pulse morphologies (fractions of one beat):
+#   c1/rise/fall : systolic peak position, upstroke (rise) width, systolic decay width
+#   notch_c/notch_d/notch_w : dicrotic notch position, depth, width
+#   c2/a2/w2 : diastolic (reflected) wave position, amplitude, width
+#   tau : diastolic run-off decay constant
+# A = enrolled participant: fast upstroke, deep early notch, strong reflected wave.
+# B = imposter: slow upstroke, late shallow notch, weak reflected wave, long run-off.
 WEARERS = {
-    "A": dict(hr=68.0, c1=0.18, w1=0.07, a1=1.0, c2=0.47, w2=0.10, a2=0.45),
-    "B": dict(hr=83.0, c1=0.26, w1=0.11, a1=1.0, c2=0.63, w2=0.14, a2=0.22),
+    "A": dict(hr=68.0, c1=0.15, rise=0.055, fall=0.11, notch_c=0.33, notch_d=0.30, notch_w=0.03,
+              c2=0.43, a2=0.55, w2=0.075, tau=0.18),
+    "B": dict(hr=83.0, c1=0.30, rise=0.14, fall=0.22, notch_c=0.62, notch_d=0.06, notch_w=0.05,
+              c2=0.70, a2=0.15, w2=0.12, tau=0.45),
 }
 
 
 def pulse(phi: float, w: dict) -> float:
-    return (w["a1"] * math.exp(-((phi - w["c1"]) / w["w1"]) ** 2)
-            + w["a2"] * math.exp(-((phi - w["c2"]) / w["w2"]) ** 2))
+    d = phi - w["c1"]
+    width = w["rise"] if d < 0 else w["fall"]
+    sys_wave = math.exp(-(d / width) ** 2)
+    runoff = 0.25 * math.exp(-max(phi - w["c1"], 0.0) / w["tau"]) * (1 - math.exp(-(phi / 0.08) ** 2))
+    dia = w["a2"] * math.exp(-((phi - w["c2"]) / w["w2"]) ** 2)
+    notch = w["notch_d"] * math.exp(-((phi - w["notch_c"]) / w["notch_w"]) ** 2)
+    return sys_wave + runoff + dia - notch
 
 
 class Sim:
@@ -32,7 +46,7 @@ class Sim:
         self.rr = 0.9
         self._new_beat()
         self.burst_until_ms = 0.0
-        self.random_bursts = True
+        self.random_bursts = False   # stage demo: motion only via /api/sim/motion
 
     def _new_beat(self) -> None:
         self._active = self.wearer

@@ -40,8 +40,9 @@ export const api = MOCK ? mockApi : {
   chain: (limit = 50) => req<{ public_key_hex: string; length: number; blocks: Block[] }>("GET", `/api/chain?limit=${limit}`),
   verify: () => req<ChainVerify>("GET", "/api/chain/verify"),
   tamper: (i: number) => req<{ tampered_index: number; field: string; old: unknown; new: unknown }>("POST", `/api/chain/tamper/${i}`, {}),
+  exportChain: () => req<{ public_key_hex: string; blocks: Block[] }>("GET", "/api/chain/export"),
   resetChain: () => req<{ length: 0 }>("POST", "/api/chain/reset"),
   cohort: () => req<Cohort>("GET", "/api/cohort"),
-  simulateSwap: (band_a?: string, band_b?: string) =>
-    req<SwapResult>("POST", "/api/cohort/simulate-swap", { ...(band_a ? { band_a } : {}), ...(band_b ? { band_b } : {}) }),
+  simulateSwap: (band_a?: string, band_b?: string, hours?: number) =>
+    req<SwapResult>("POST", "/api/cohort/simulate-swap", { ...(band_a ? { band_a } : {}), ...(band_b ? { band_b } : {}), ...(hours ? { hours } : {}) }),
 };
