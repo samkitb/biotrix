@@ -41,6 +41,28 @@ class AppState:
         self.live_fh = None
         self.live_latest_fh = None
         self.last_frame: Optional[dict] = None
+        self.template_source: Optional[str] = None   # mode the template was enrolled in
+        self.template_device: Optional[str] = None   # band it was enrolled on
+        self.live_device: Optional[str] = None       # device_id from the bridge's latest packet
+
+    # ---- band / link info for the UI
+    def device(self) -> Optional[str]:
+        if self.mode == "SIM_DEMO":
+            return "SIM-BAND-01"
+        if self.mode == "LIVE":
+            return self.live_device
+        return "REPLAY"
+
+    def link(self, now_ms: float) -> tuple[str, Optional[int]]:
+        """SIM / REPLAY, or for LIVE: NO_BRIDGE (phone app not connected), NO_DATA (connected, band silent), STREAMING."""
+        if self.mode != "LIVE":
+            return ("SIM" if self.mode == "SIM_DEMO" else "REPLAY"), None
+        age = int(now_ms - self.last_live_packet_ms) if self.last_live_packet_ms else None
+        if self.ingest_count == 0:
+            return "NO_BRIDGE", age
+        if age is None or age > LIVE_STALE_MS:
+            return "NO_DATA", age
+        return "STREAMING", age
 
     # ---- views
     def state_dict(self) -> dict:
@@ -50,7 +72,9 @@ class AppState:
                 "participant_id": e.template.participant_id if e.template else None,
                 "verify_threshold": e.verify_threshold, "snr_gate_db": e.snr_gate_db,
                 "chain_length": len(self.chain), "public_key_hex": self.chain.public_key_hex,
-                "live_clients": len(self.clients), "ingest_connected": self.ingest_count > 0}
+                "live_clients": len(self.clients), "ingest_connected": self.ingest_count > 0,
+                "device_id": self.device(), "template_source": self.template_source if e.template else None,
+                "template_device": self.template_device if e.template else None}
 
     # ---- modes
     def close_recording(self) -> None:
@@ -81,12 +105,15 @@ class AppState:
             self.live_fh = open(config.RECORDINGS_DIR / f"session_{int(now)}.jsonl", "a")
             self.live_latest_fh = open(config.RECORDINGS_DIR / replay.LATEST_NAME, "w")
             self.last_live_packet_ms = 0.0
+            self.live_device = None
 
     def live_packet(self, p: dict) -> None:
         if self.mode != "LIVE":
             return
         now = time.time() * 1000
         self.last_live_packet_ms = now
+        if p.get("device_id"):
+            self.live_device = str(p["device_id"])
         line = json.dumps({**p, "recv_ms": int(now)}) + "\n"
         for fh in (self.live_fh, self.live_latest_fh):
             if fh:
@@ -116,7 +143,9 @@ class AppState:
             f.update(status="NO_PULSE", confidence=None, similarity=None, snr_db=None, hr_bpm=None,
                      live_beat=None, waveform=[])
         simulated = self.mode == "SIM_DEMO" or (self.mode == "REPLAY" and "sim" in (self.replay_file or ""))
+        link, age = self.link(now_ms)
         f.update({"type": "frame", "mode": self.mode, "simulated": simulated,
+                  "device_id": self.device(), "link": link, "last_packet_age_ms": age,
                   "participant_id": e.template.participant_id if e.template else None,
                   "sim_wearer": self.sim_wearer if self.mode == "SIM_DEMO" else None,
                   "audit_block": None})
@@ -340,6 +369,7 @@ async def enroll(req: Optional[EnrollReq] = Body(default=None)):
             res = S.engine.enroll(req.seconds, req.participant_id, req.salt)
     except NotEnoughBeats as e:
         raise HTTPException(409, str(e))
+    S.template_source, S.template_device = S.mode, S.device()
     await _push_state()
     return res
 
