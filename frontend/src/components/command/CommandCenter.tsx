@@ -13,6 +13,7 @@ import { ConfidenceTimeline } from "@/components/live/ConfidenceTimeline";
 import { VerdictBreakdown } from "@/components/live/VerdictBreakdown";
 import { useHistory } from "@/hooks/useHistory";
 import { Btn } from "@/components/ui/Btn";
+import { BiotrixMark } from "@/components/ui/BiotrixMark";
 import { Pill } from "@/components/ui/Tag";
 import { CohortPanel, type CohortView } from "./CohortPanel";
 import { ActionSection, ParticipantSection, type Alert, type FeedItem } from "./Inspector";
@@ -242,12 +243,18 @@ export default function CommandCenter() {
       {/* ---------- header: brand · tabs · mode ---------- */}
       <header className="grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-4 pb-3">
         <div className="min-w-0">
-          <h1 className="truncate text-[15px] font-semibold tracking-tight text-slate-900">
-            Wearer Integrity <span className="font-normal text-slate-400">· Sensor Bio</span>
-          </h1>
-          <div className="mt-1 flex items-center gap-1.5">
-            <ConnBadge conn={ws.conn} mode={state?.mode} />
-            <Pill tone="neutral" dot={false}><span className="mono">{STUDY_ID}</span></Pill>
+          <div className="flex min-w-0 items-center gap-2.5">
+            <BiotrixMark size={30} />
+            <div className="min-w-0">
+              <h1 className="truncate text-[17px] font-bold leading-5 tracking-tight text-slate-900">
+                Biotri<span className="text-emerald-500">x</span>
+                <span className="ml-2 text-[12px] font-medium tracking-normal text-slate-400">Reference client · Sensor Bio V2</span>
+              </h1>
+              <div className="mt-1 flex items-center gap-1.5">
+                <ConnBadge conn={ws.conn} mode={state?.mode} />
+                <Pill tone="neutral" dot={false}><span className="mono">{STUDY_ID}</span></Pill>
+              </div>
+            </div>
           </div>
         </div>
         <nav className="flex rounded-lg bg-slate-200/70 p-1" role="tablist" aria-label="View">
