@@ -64,7 +64,13 @@ export function useWearerSocket() {
       timer = setTimeout(connect, d);
     };
     connect();
-    return () => { closed = true; if (timer) clearTimeout(timer); ws?.close(); };
+    return () => {
+      closed = true;
+      if (timer) clearTimeout(timer);
+      // Closing a socket that is still CONNECTING logs a browser warning (React dev mounts twice): close once it opens.
+      if (ws?.readyState === WebSocket.CONNECTING) { const w = ws; w.onmessage = null; w.onerror = null; w.onopen = () => w.close(); }
+      else ws?.close();
+    };
   }, []);
 
   return { conn, state, setState, frame, frameRef, templateRef, chain, setChain, template };

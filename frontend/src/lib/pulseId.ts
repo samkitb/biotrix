@@ -116,7 +116,7 @@ export function drawPulseCard(ctx: CanvasRenderingContext2D, input: CardInput, s
   ctx.fillStyle = "#0F172A"; ctx.font = `700 64px ${F_SANS}`;
   ctx.fillText("PULSE ID", L, cy + 128);
   ctx.fillStyle = "#64748B"; ctx.font = `400 26px ${F_SANS}`;
-  ctx.fillText("Sensor Bio V2 · Raw PPG Signature", L, cy + 170);
+  ctx.fillText("Biotrix · Sensor Bio V2 raw PPG signature", L, cy + 170);
   ctx.font = `600 24px ${F_SANS}`;
   const pillTxt = "VERIFIED HUMAN";
   const pw = ctx.measureText(pillTxt).width + 72, ph = 52, px = R - pw, py = cy + 84;
