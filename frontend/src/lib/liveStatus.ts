@@ -91,7 +91,7 @@ export function liveView(frame: Frame | null, state: State | null, flaggedAt: nu
     hint = { text: "Put the band on snugly, sensor against the skin, about a finger's width above the wrist bone.", tone: "warn" };
   } else if (reenroll && (status === "VERIFIED" || status === "UNVERIFIED_WEARER" || status === "ACQUIRING")) {
     bannerV = { label: "Enroll the wearer on this band", sub: `${reenroll}, so it can't be compared yet`, tone: "warn" };
-    hint = { text: `Have ${who} sit still wearing ${band} for 15 seconds, then press Enroll wearer.`, tone: "warn" };
+    hint = { text: `Have ${who} sit still wearing ${band} for 30 seconds, then press Enroll wearer.`, tone: "warn" };
   } else if (status === "UNVERIFIED_WEARER") {
     bannerV = { label: "Unknown person wearing the band", sub: `Not ${who} · ${band}${flaggedAt ? ` · flagged ${fmtClock(flaggedAt)}` : ""} · new data quarantined${sim}`, tone: "bad" };
     hint = { text: `Check who is wearing ${band}. If it should be ${who}, return the band. Readings from now on are excluded from the study.`, tone: "bad" };

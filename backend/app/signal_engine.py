@@ -1,9 +1,23 @@
 """PPG signal engine: beat extraction, cancelable biometric template, wearer-verification scoring.
 
+Wearer matching
+---------------
+A live reading is the cosine between the mean of the last ~5 s of beats (50 points, z-scored, time-normalised)
+and the enrolled mean beat. Wrist beats from different people look alike after that normalisation
+(cosine ~0.95-0.99), so the decision cutoff ``MATCH_COS`` (config / .env) sits high, about 0.985. The old
+mapping (``98 * (cos / self_cos) ** 1.6 >= 60``, i.e. cosine >= ~0.72) was tuned on the SIM's very different
+wearer B and accepted almost anyone on a real band. ``tools/eval_identity.py`` measures false-accept and
+false-reject rates; derivative (VPG/APG) features and z-scoring against the owner's own spread were tried
+there and made things worse (they amplify sensor noise), so they are not used.
+
+At enrollment we also measure the owner's own out-of-sample match (each 5-beat chunk vs. a template from
+the other beats): ``mu_g`` / ``sd_g``. If the owner's signal is so noisy that their own match sits near the
+cutoff, the cutoff is lowered for them (``OWNER_MARGIN`` below ``mu_g``) rather than flagging them all day.
+
 Cancelable template (privacy note)
 ----------------------------------
-Enrollment stores only ``v_proj = R @ v`` where ``R`` is an orthogonal 50x50 matrix derived from a
-secret salt (QR of a seeded Gaussian matrix) and ``v`` is the z-scored mean enrollment beat.
+Enrollment stores only ``v_proj = R @ v`` where ``R`` is an orthogonal matrix derived from a secret salt
+(QR of a seeded Gaussian matrix) and ``v`` is the z-scored mean enrollment beat.
 Because ``R`` is orthogonal, ``cosine(R a, R b) == cosine(a, b)``: matching in the projected domain
 is as accurate as matching raw beats, while a leaked ``v_proj`` can be revoked by re-enrolling with a
 new salt (different salts give unrelated projections).  The UI ``template_beat`` is reconstructed
@@ -23,16 +37,17 @@ import numpy as np
 from scipy.signal import butter, find_peaks, sosfiltfilt
 from scipy.stats import skew
 
-from .config import DEFAULT_SNR_GATE_DB, DEFAULT_VERIFY_THRESHOLD, FS
+from .config import DEFAULT_SNR_GATE_DB, DEFAULT_VERIFY_THRESHOLD, FS, MATCH_COS
 
 N_BEAT = 50
 BUFFER_MS = 10_000
-HISTORY_MS = 30_000
+HISTORY_MS = 45_000        # enrollment uses up to 30 s of clean beats
+ENROLL_CHUNK = 5           # beats per enrollment chunk, about one live 5 s window
 EMA_ALPHA = 0.5
-# Match confidence = CONF_CEIL * (cos / enrolled_self_cos) ** CONF_POWER, clipped to [0, CONF_CEIL].
-# Calibrated on SIM wearers: enrolled A -> ~97, imposter B (cos ~0.55) -> ~35.
+# Match confidence = CONF_CEIL * exp(-0.49 * ((top - sim) / (top - cutoff)) ** 2) below `top` (the owner's own
+# typical match), CONF_CEIL above it. sim == cutoff gives 60, the default verify threshold.
 CONF_CEIL = 98.0
-CONF_POWER = 1.6
+OWNER_MARGIN = 0.01        # a noisy owner's cutoff is at most this far below their own enrollment match
 # A pause in clean signal (motion gate, band off-wrist, or a stall in incoming samples) usually means the
 # band changed hands. After one, only beats from after the pause are compared, and the EMA restarts, so a
 # new wearer is judged on their own beats instead of decaying from the previous wearer's score.
@@ -45,9 +60,9 @@ class NotEnoughBeats(Exception):
 
 
 # --------------------------------------------------------------------------- template maths
-def make_projection(salt: str) -> np.ndarray:
+def make_projection(salt: str, n: int = N_BEAT) -> np.ndarray:
     seed = int.from_bytes(hashlib.sha256(salt.encode()).digest()[:8], "big")
-    q, _ = np.linalg.qr(np.random.default_rng(seed).standard_normal((N_BEAT, N_BEAT)))
+    q, _ = np.linalg.qr(np.random.default_rng(seed).standard_normal((n, n)))
     return q
 
 
@@ -59,6 +74,19 @@ def zscore(x: np.ndarray) -> np.ndarray:
     x = np.asarray(x, dtype=float)
     s = x.std()
     return (x - x.mean()) / (s if s > 1e-12 else 1.0)
+
+
+def match_cutoff(mu_g: float, match_cos: float = MATCH_COS) -> float:
+    """Cosine that maps to confidence 60 for this owner: MATCH_COS, lowered only for a very noisy owner."""
+    return min(match_cos, mu_g - OWNER_MARGIN)
+
+
+def match_confidence(sim: float, mu_g: float, match_cos: float = MATCH_COS) -> float:
+    cut = match_cutoff(mu_g, match_cos)
+    top = max(mu_g, cut + 0.005)
+    if sim >= top:
+        return CONF_CEIL
+    return float(CONF_CEIL * np.exp(-0.49 * ((top - sim) / (top - cut)) ** 2))
 
 
 def cosine(a: np.ndarray, b: np.ndarray) -> float:
@@ -335,10 +363,8 @@ class SignalEngine:
                 self.ema = None
                 self.gap = False
             tp = self.template
-            live = zscore(np.mean(win, axis=0))
-            sim = cosine(tp.R @ live, tp.v_proj)
-            ratio = max(sim, 0.0) / max(tp.mu_g, 1e-6)
-            conf = float(np.clip(CONF_CEIL * min(ratio, 1.0) ** CONF_POWER, 0.0, CONF_CEIL))
+            sim = cosine(tp.R @ zscore(np.mean(win, axis=0)), tp.v_proj)
+            conf = match_confidence(sim, tp.mu_g)
             self.ema = conf if self.ema is None else EMA_ALPHA * conf + (1 - EMA_ALPHA) * self.ema
             self.last_sim = sim
             out["similarity"] = round(sim, 4)
@@ -364,7 +390,7 @@ class SignalEngine:
         return [round(float(v), 4) for v in self.template.reconstruct()]
 
     # ---- enrollment
-    def enroll(self, seconds: int = 15, participant_id: str = "PARTICIPANT 01",
+    def enroll(self, seconds: int = 30, participant_id: str = "PARTICIPANT 01",
                salt: Optional[str] = None, now_ms: Optional[float] = None) -> dict:
         now = now_ms if now_ms is not None else self.latest_t()
         if now is None:
@@ -382,20 +408,23 @@ class SignalEngine:
             raise NotEnoughBeats(f"only {len(beats)} clean beats available (need 6)")
         salt = salt or secrets.token_hex(16)
         R = make_projection(salt)
-        v = zscore(np.mean(beats, axis=0))
-        v_proj = R @ v
-        chunks = [beats[i:i + 4] for i in range(0, len(beats), 4)]
-        if len(chunks) > 1 and len(chunks[-1]) < 2:
-            chunks = chunks[:-1]
-        cos = [cosine(R @ zscore(np.mean(c, axis=0)), v_proj) for c in chunks]
-        mu_g = float(np.mean(cos))
-        sd_g = max(float(np.std(cos)), 0.01)
+        v_proj = R @ zscore(np.mean(beats, axis=0))
+        # Owner's own spread: each ~5-beat chunk (about one live window) against a template built from the
+        # *other* enrollment beats, so the numbers are out-of-sample like a live reading.
+        k = ENROLL_CHUNK if len(beats) >= 2 * ENROLL_CHUNK else max(2, len(beats) // 3)
+        cos = []
+        for i in range(0, len(beats) - k + 1, k):
+            rest = beats[:i] + beats[i + k:]
+            cos.append(cosine(zscore(np.mean(beats[i:i + k], axis=0)), zscore(np.mean(rest, axis=0))))
+        mu_g = float(np.median(cos))      # median: one noisy chunk shouldn't lower the owner's cutoff
+        sd_g = float(np.std(cos))
         self.template = Template(participant_id, salt, salt_fingerprint(salt), R, v_proj,
                                  mu_g, sd_g, len(beats))
         self.ema = None
         self.last_sim = None
         return {"enrolled": True, "participant_id": participant_id, "n_beats": len(beats),
                 "salt_fingerprint": self.template.fingerprint,
+                "self_match": round(mu_g, 4), "match_cutoff": round(match_cutoff(mu_g), 4),
                 "template_beat": self._template_beat()}
 
     # ---- audit window

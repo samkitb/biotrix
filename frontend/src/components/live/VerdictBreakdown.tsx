@@ -17,10 +17,12 @@ export function VerdictBreakdown({ frame, state }: { frame: Frame | null; state:
 
   const factors: Factor[] = [
     {
-      label: "Pulse shape match", detail: "Live beat vs. enrolled template (cosine)",
-      value: sim == null ? "—" : sim.toFixed(3), pct: sim == null ? 0 : Math.max(0, sim) * 100,
-      tone: sim == null || gated ? "neutral" : sim >= 0.9 ? "ok" : sim >= 0.75 ? "warn" : "bad",
-      verdict: gated ? "Not judged" : sim == null ? (enrolled ? "Waiting" : "Not enrolled") : sim >= 0.9 ? "Match" : sim >= 0.75 ? "Weak" : "Mismatch",
+      // Different people's wrist beats already score ~0.95+, so the verdict follows the calibrated confidence
+      // (backend cutoff MATCH_COS, ~0.985), not the raw cosine. The bar shows that confidence.
+      label: "Pulse shape match", detail: "Live beat vs. enrolled template (cosine). Other people score 0.95+, so the bar shows the calibrated match",
+      value: sim == null ? "—" : sim.toFixed(3), pct: sim == null || conf == null ? 0 : conf,
+      tone: sim == null || conf == null || gated ? "neutral" : conf >= thr + 15 ? "ok" : conf >= thr ? "warn" : "bad",
+      verdict: gated ? "Not judged" : sim == null || conf == null ? (enrolled ? "Waiting" : "Not enrolled") : conf >= thr + 15 ? "Match" : conf >= thr ? "Weak" : "Mismatch",
     },
     {
       label: "Signal quality", detail: `Must stay above the ${gate} dB gate`,
