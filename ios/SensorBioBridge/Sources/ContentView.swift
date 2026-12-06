@@ -28,10 +28,14 @@ struct ContentView: View {
                 }
                 Section("3 · Band") {
                     Text(model.pairingText).font(.callout.monospaced())
+                    // Two buttons in one Form row: without .borderless, a tap fires BOTH actions
+                    // (begin + end pairing at once), so pairing never starts.
                     HStack {
                         Button("Pair band") { model.beginPairing() }
+                            .buttonStyle(.borderless)
                         Spacer()
                         Button("Done") { model.endPairing() }
+                            .buttonStyle(.borderless)
                     }
                     ForEach(model.discovered, id: \.id) { d in
                         Button { model.select(d) } label: {
