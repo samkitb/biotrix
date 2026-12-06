@@ -73,3 +73,43 @@
 ### 2:50 – 3:00 | Slide 9 — Closing
 
 "One raw PPG stream. Continuous identity. Cryptographic proof. Thank you — we'd love to take your questions."
+
+---
+
+# Files & Sharing
+
+**GitHub branch:** https://github.com/samkitb/sensorbio-hackathon/tree/samkit/pitch-deck (not merged into `main`)
+
+| File | Path on the branch |
+|---|---|
+| Pitch deck (videos embedded, 10 slides: 9 active + 1 hidden backup) | `pitch/Biotrix_Pitch_Final.pptx` |
+| PDF backup of the deck (opens anywhere) | `pitch/qa_slides/Biotrix_Pitch_Final.pdf` |
+| 47.5s reveal video | `video/biotrix_keynote_reveal.mp4` |
+| This handoff + script | `pitch/Biotrix_Morning_Handoff.md` |
+
+**Get them:** open the branch on GitHub and download each file, or run `git fetch && git checkout samkit/pitch-deck`.
+
+**Presenting rules**
+- Open the deck in **desktop PowerPoint** (2019 / 365). Not Google Slides, Drive preview or a browser preview: they drop the Morph transitions and can break the embedded video.
+- Only **one laptop** presents (the live demo needs the band and the app on that machine).
+- Run the whole deck once on the stage laptop beforehand: check video sound and the Morph transitions.
+- Slide 3 video starts on **click**.
+- Hidden backup slide (recorded app clip): type **10** then **Return** during the show. Type **6** then **Return** to get back to the demo slide.
+- Rebuild the deck: `python3 pitch/build_deck.py` (needs `pip install python-pptx lxml`), then `python3 pitch/validate_deck.py`.
+
+# Open Items & Things to Double-Check
+
+**Stats to verify before presenting (used as supplied, not independently checked)**
+- 88.6% wearable data integrity (PMC, 2025) and ~24% of trial costs from compliance (IJAEM, 2025).
+- 13% of large-truck crashes (FMCSA Large Truck Crash Causation Study). The deck says fatigue is "a factor in" these crashes, not "the primary factor".
+
+**Script vs deck mismatches**
+- Script says the video "plays automatically"; in the deck it starts on click.
+- Script says raw PPG "never leaves the device"; slide 4 says raw PPG is "never stored". Pick one claim and use it in both places.
+- Script says "exclusively possible on Sensor Bio hardware"; the deck says "that is what makes Biotrix possible" (softer, because some other wearables expose raw PPG). Prefer the deck wording.
+- Slide 6 says "reference clinical dashboard"; the live app header may still say "Biotrix Command Center" (UI consistency item above).
+
+**Other**
+- The deck currently embeds `biotrix_keynote_reveal.mp4`; no `_2` version exists. The builder picks up `biotrix_keynote_reveal_2.mp4` automatically if it is added to `pitch/assets/` or `video/`.
+- Partner's PR #4 (dashboard UI): the Study tab was only tested with `NEXT_PUBLIC_MOCK=1`. Run it once with the real `data/tidy/*.csv` before the demo.
+- Compliance wording: never claim FDA clearance or diagnosis. Use "research-grade chain of custody" or "audit-grade".
