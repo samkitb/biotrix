@@ -1,7 +1,8 @@
 export type Status = "ACQUIRING"|"NO_PULSE"|"NOT_ENROLLED"|"MOTION_GATED"|"VERIFIED"|"UNVERIFIED_WEARER";
 export type State = { mode: "SIM_DEMO"|"LIVE"|"REPLAY"; replay_file: string|null; sim_wearer: "A"|"B";
   enrolled: boolean; participant_id: string|null; verify_threshold: number; snr_gate_db: number;
-  chain_length: number; public_key_hex: string; live_clients: number; ingest_connected: boolean };
+  chain_length: number; public_key_hex: string; live_clients: number; ingest_connected: boolean;
+  device_id?: string|null; template_source?: State["mode"]|null; template_device?: string|null };
 export type Block = { index: number; timestamp_ms: number; device_id: string; participant_id: string|null;
   window_hash: string /*sha256 hex of raw samples*/; n_samples: number; confidence: number|null;
   status: "VERIFIED"|"QUARANTINED"|"GATED"|"UNENROLLED"|"NO_SIGNAL";
@@ -10,12 +11,14 @@ export type ChainVerify = { ok: boolean; length: number; valid_count: number; fi
   blocks: { index: number; hash_ok: boolean; sig_ok: boolean; link_ok: boolean; valid: boolean;
             reason: "OK"|"HASH_MISMATCH"|"SIGNATURE_INVALID"|"BROKEN_LINK"|"UNTRUSTED_UPSTREAM" }[] };
 
+export type Link = "SIM"|"REPLAY"|"NO_BRIDGE"|"NO_DATA"|"STREAMING";
 export type Frame = { type: "frame"; timestamp_ms: number; mode: State["mode"]; simulated: boolean;
   status: Status; confidence: number|null /*0–100 smoothed*/; similarity: number|null /*cosine*/;
   snr_db: number|null; hr_bpm: number|null; participant_id: string|null; sim_wearer: "A"|"B"|null;
   live_beat: number[]|null /*50 pts, z-scored*/; template_beat: number[]|null /*50 pts*/;
   waveform: number[] /*last 5 s filtered PPG, 50 Hz → 250 pts, scaled to [-1,1]; [] if none*/;
-  audit_block: Block|null /*present on the frame that sealed a block, every 5 s*/ };
+  audit_block: Block|null /*present on the frame that sealed a block, every 5 s*/;
+  device_id?: string|null; link?: Link; last_packet_age_ms?: number|null };
 
 export type Hello = { type: "hello"; state: State; chain: Block[]; template_beat: number[]|null };
 

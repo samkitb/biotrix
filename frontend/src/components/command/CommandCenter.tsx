@@ -12,6 +12,7 @@ import { AuditLog } from "@/components/live/AuditLog";
 import { ConfidenceTimeline } from "@/components/live/ConfidenceTimeline";
 import { VerdictBreakdown } from "@/components/live/VerdictBreakdown";
 import { useHistory } from "@/hooks/useHistory";
+import { liveView } from "@/lib/liveStatus";
 import { Btn } from "@/components/ui/Btn";
 import { BiotrixMark } from "@/components/ui/BiotrixMark";
 import { Pill } from "@/components/ui/Tag";
@@ -89,7 +90,7 @@ export default function CommandCenter() {
 
   const log = useCallback((text: string, tone: Tone = "neutral") => setFeed((f) => [{ t: Date.now(), text, tone }, ...f].slice(0, 30)), []);
   const notify = useCallback((text: string, tone: Tone) => { setToast({ text, tone }); log(text, tone); }, [log]);
-  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 4200); return () => clearTimeout(t); }, [toast]);
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), toast.tone === "bad" ? 9000 : 4200); return () => clearTimeout(t); }, [toast]);
 
   // Simulation: enroll SUBJ-01 automatically so every signed block carries a real confidence value.
   const autoEnrolled = useRef(false);
@@ -113,16 +114,47 @@ export default function CommandCenter() {
   // so brief status flicker during a swap doesn't yank the inspector away from another participant.
   const [prevStatus, setPrevStatus] = useState<string | null>(null);
   const [episode, setEpisode] = useState(false);
+  const [flaggedAt, setFlaggedAt] = useState<number | null>(null);
+  const [gateStart, setGateStart] = useState<number | null>(null);
+  if (status === "MOTION_GATED" && gateStart == null && frame) setGateStart(frame.timestamp_ms);
+  if (status !== "MOTION_GATED" && gateStart != null) setGateStart(null);
+  const gatedFor = gateStart != null && frame ? frame.timestamp_ms - gateStart : 0;
+  const lv = liveView(frame, state, flaggedAt, gatedFor);
+  const dev = lv.device ? `band ${lv.device}` : "the band";
+  const who = lv.pid ?? LIVE_SUBJ;
+  const live = state?.mode === "LIVE";
+
+  // Real-time alerts (toast + activity feed) for the events a coordinator cares about.
+  const [prevLink, setPrevLink] = useState<string | null>(null);
+  if (lv.link !== prevLink) {
+    setPrevLink(lv.link);
+    if (prevLink && live) {
+      if (lv.link === "STREAMING") notify(`${dev} connected · receiving pulse data`, "ok");
+      else if (prevLink === "STREAMING") notify(lv.link === "NO_BRIDGE" ? "iPhone bridge disconnected · band not monitored" : `${dev} stopped sending data`, "warn");
+      else if (lv.link === "NO_DATA" && prevLink === "NO_BRIDGE") log("iPhone bridge connected · waiting for band data");
+    }
+  }
   if (status !== prevStatus) {
     setPrevStatus(status);
-    if (status === "UNVERIFIED_WEARER" && !episode) {
-      setEpisode(true);
-      log(`${LIVE_SUBJ} · wearer mismatch (confidence ${frame?.confidence?.toFixed(0) ?? "—"}%) · windows quarantined`, "bad");
+    if (status === "UNVERIFIED_WEARER" && !episode && !lv.reenroll) {
+      setEpisode(true); setFlaggedAt(frame?.timestamp_ms ?? null);
+      notify(`Unknown person wearing ${dev} · not ${who} · confidence ${frame?.confidence?.toFixed(0) ?? "—"}% · data quarantined`, "bad");
     } else if (status === "VERIFIED" && prevStatus) {
-      if (episode) { setEpisode(false); log(`${LIVE_SUBJ} · wearer attribution verified`, "ok"); }
-      else if (prevStatus === "NOT_ENROLLED") log(`${LIVE_SUBJ} · wearer attribution verified`, "ok");
-    } else if (status === "MOTION_GATED" && !episode) log(`${LIVE_SUBJ} · motion artefact · signal below quality gate, verification paused`, "warn");
+      if (episode) { setEpisode(false); setFlaggedAt(null); notify(`${who} confirmed again on ${dev}`, "ok"); }
+      else if (prevStatus === "NOT_ENROLLED" || prevStatus === "NO_PULSE" || prevStatus === "ACQUIRING") log(`${who} confirmed on ${dev}`, "ok");
+    } else if (status === "MOTION_GATED" && !episode) log(`${who} · moving · verification paused, no alarm`, "warn");
   }
+  const [prevOff, setPrevOff] = useState(false);
+  if (lv.offWrist !== prevOff) {
+    setPrevOff(lv.offWrist);
+    if (lv.offWrist) {
+      if (episode) { setEpisode(false); setFlaggedAt(null); }
+      notify(`${dev} taken off the wrist · ${state?.enrolled ? `${who} not being checked` : "no pulse"}`, "warn");
+    } else if (frame && frame.status !== "NO_PULSE") log(`${dev} back on a wrist · checking who is wearing it`);
+  }
+  useEffect(() => {
+    document.title = lv.unknownWearer ? "⚠ Unknown wearer · Biotrix" : lv.banner.label === "Band off wrist" ? "Band off wrist · Biotrix" : "Biotrix · Reference Client for Sensor Bio V2";
+  }, [lv.unknownWearer, lv.banner.label]);
 
   const run = async (key: string, fn: () => Promise<void>) => {
     setBusy(key);
@@ -284,7 +316,7 @@ export default function CommandCenter() {
       {tab === "live" ? (
         /* ---------- Tab 1: Live Wearer Auth ---------- */
         <main className="mx-auto flex min-h-0 w-full max-w-[1600px] flex-1 flex-col gap-3">
-          <LiveAuth frame={frame} state={state} frameRef={ws.frameRef} templateRef={ws.templateRef}
+          <LiveAuth frame={frame} state={state} view={lv} frameRef={ws.frameRef} templateRef={ws.templateRef}
             timeline={<ConfidenceTimeline samples={history} threshold={state?.verify_threshold ?? 60} />}
             side={<>
               <VerdictBreakdown frame={frame} state={state} />
