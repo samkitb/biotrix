@@ -1,4 +1,4 @@
-# Wearer Integrity · Sensor Bio
+# Biotrix · Sensor Bio
 
 **Is the person wearing the band the person who enrolled?** Wearer Integrity answers that continuously and passively from the band's own PPG signal. It signs every verdict into a tamper-evident Ed25519 audit chain.
 
