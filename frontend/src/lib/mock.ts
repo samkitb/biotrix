@@ -74,7 +74,7 @@ function frame(): Frame {
   });
   return {
     type: "frame", timestamp_ms: now, mode: st.mode, simulated: true, status, confidence: c, similarity: sim,
-    snr_db: t < 4 ? null : snr, hr_bpm: t < 4 ? null : st.sim_wearer === "A" ? 68 : 83, participant_id: st.participant_id,
+    snr_db: t < 4 ? null : snr, hr_bpm: t < 4 ? null : (st.sim_wearer === "A" ? 68 : 83) + (st.sim_hr_offset ?? 0), participant_id: st.participant_id,
     sim_wearer: st.sim_wearer, live_beat: t < 4 ? null : live, template_beat: template, waveform, audit_block: audit,
   };
 }
@@ -167,6 +167,7 @@ export const mockApi = {
   clear: async () => { template = null; st.enrolled = false; st.participant_id = null; pushState(); return delay({ enrolled: false as const }); },
   swap: async (w?: "A" | "B") => { st.sim_wearer = w ?? (st.sim_wearer === "A" ? "B" : "A"); pushState(); return delay({ wearer: st.sim_wearer }); },
   motion: async (s = 4) => { motionUntil = Date.now() + s * 1000; return delay({ ok: true }); },
+  simHr: async (delta: number) => { st.sim_hr_offset = delta; pushState(); return delay({ ok: true, sim_hr_offset: delta }); },
   chain: async () => delay({ public_key_hex: PUB, length: chain.length, blocks: chain.slice(-50) }),
   exportChain: async () => delay({ public_key_hex: PUB, blocks: chain.slice() }),
   verify: async (): Promise<ChainVerify> => {

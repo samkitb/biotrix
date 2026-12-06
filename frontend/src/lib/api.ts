@@ -37,6 +37,7 @@ export const api = MOCK ? mockApi : {
   clear: () => req<{ enrolled: false }>("POST", "/api/enroll/clear"),
   swap: (wearer?: "A" | "B") => req<{ wearer: "A" | "B" }>("POST", "/api/sim/swap", wearer ? { wearer } : {}),
   motion: (seconds = 4) => req<{ ok: boolean }>("POST", "/api/sim/motion", { seconds }),
+  simHr: (delta: number) => req<{ ok: boolean; sim_hr_offset: number }>("POST", "/api/sim/hr", { delta }),
   chain: (limit = 50) => req<{ public_key_hex: string; length: number; blocks: Block[] }>("GET", `/api/chain?limit=${limit}`),
   verify: () => req<ChainVerify>("GET", "/api/chain/verify"),
   tamper: (i: number) => req<{ tampered_index: number; field: string; old: unknown; new: unknown }>("POST", `/api/chain/tamper/${i}`, {}),

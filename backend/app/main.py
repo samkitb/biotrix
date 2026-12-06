@@ -29,6 +29,7 @@ class AppState:
         self.mode = "SIM_DEMO"
         self.replay_file: Optional[str] = None
         self.sim_wearer = "A"
+        self.sim_hr_offset = 0.0
         self.engine = SignalEngine()
         self.chain = Chain(config.MAX_BLOCKS)
         self.sim: Optional[Sim] = Sim(wearer="A")
@@ -74,7 +75,8 @@ class AppState:
                 "chain_length": len(self.chain), "public_key_hex": self.chain.public_key_hex,
                 "live_clients": len(self.clients), "ingest_connected": self.ingest_count > 0,
                 "device_id": self.device(), "template_source": self.template_source if e.template else None,
-                "template_device": self.template_device if e.template else None}
+                "template_device": self.template_device if e.template else None,
+                "sim_hr_offset": self.sim_hr_offset}
 
     # ---- modes
     def close_recording(self) -> None:
@@ -96,6 +98,7 @@ class AppState:
         now = time.time() * 1000
         if mode == "SIM_DEMO":
             self.sim = Sim(wearer=self.sim_wearer)
+            self.sim.hr_offset = self.sim_hr_offset
         elif mode == "REPLAY":
             path = replay.safe_path(file) if file else replay.default_file()
             self.replayer = replay.Replayer(path)
@@ -280,6 +283,10 @@ class MotionReq(BaseModel):
     seconds: float = 4.0
 
 
+class HrReq(BaseModel):
+    delta: float = 0.0
+
+
 class ConfigReq(BaseModel):
     verify_threshold: Optional[float] = None
     snr_gate_db: Optional[float] = None
@@ -399,6 +406,16 @@ async def sim_motion(req: Optional[MotionReq] = Body(default=None)):
     if S.sim:
         S.sim.motion(max(0.5, min(secs, 30.0)))
     return {"ok": True}
+
+
+@app.post("/api/sim/hr")
+async def sim_hr(req: Optional[HrReq] = Body(default=None)):
+    """Stage demo: shift the simulated wearer's heart rate by delta bpm (0 resets). Sim mode only."""
+    S.sim_hr_offset = max(-30.0, min(req.delta if req else 0.0, 60.0))
+    if S.sim:
+        S.sim.hr_offset = S.sim_hr_offset
+    await broadcast({"type": "state", "state": S.state_dict()})
+    return {"ok": True, "sim_hr_offset": S.sim_hr_offset}
 
 
 @app.post("/api/config")
