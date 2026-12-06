@@ -2,7 +2,7 @@ export type Status = "ACQUIRING"|"NO_PULSE"|"NOT_ENROLLED"|"MOTION_GATED"|"VERIF
 export type State = { mode: "SIM_DEMO"|"LIVE"|"REPLAY"; replay_file: string|null; sim_wearer: "A"|"B";
   enrolled: boolean; participant_id: string|null; verify_threshold: number; snr_gate_db: number;
   chain_length: number; public_key_hex: string; live_clients: number; ingest_connected: boolean;
-  device_id?: string|null; template_source?: State["mode"]|null; template_device?: string|null };
+  device_id?: string|null; template_source?: State["mode"]|null; template_device?: string|null; sim_hr_offset?: number };
 export type Block = { index: number; timestamp_ms: number; device_id: string; participant_id: string|null;
   window_hash: string /*sha256 hex of raw samples*/; n_samples: number; confidence: number|null;
   status: "VERIFIED"|"QUARANTINED"|"GATED"|"UNENROLLED"|"NO_SIGNAL";

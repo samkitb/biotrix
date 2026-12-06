@@ -10,6 +10,9 @@ import { buildParticipants, fmtMoney, LIVE_SUBJ, STUDY_ID, studyKpis, subjId, TI
 import type { State, SwapResult } from "@/lib/types";
 import { AuditLog } from "@/components/live/AuditLog";
 import { ConfidenceTimeline } from "@/components/live/ConfidenceTimeline";
+import { FlaggedTime } from "@/components/live/FlaggedTime";
+import { BaselineCheck } from "@/components/live/BaselineCheck";
+import { useBaseline } from "@/hooks/useBaseline";
 import { VerdictBreakdown } from "@/components/live/VerdictBreakdown";
 import { useHistory } from "@/hooks/useHistory";
 import { liveView } from "@/lib/liveStatus";
@@ -152,6 +155,24 @@ export default function CommandCenter() {
       notify(`${dev} taken off the wrist · ${state?.enrolled ? `${who} not being checked` : "no pulse"}`, "warn");
     } else if (frame && frame.status !== "NO_PULSE") log(`${dev} back on a wrist · checking who is wearing it`);
   }
+  // Baseline check-in: the confirmed wearer's heart rate vs. their own normal (a prompt to check in, not a diagnosis).
+  const tplKey = state?.enrolled && ws.template ? `${state.participant_id ?? ""}|${ws.template.slice(0, 4).map((x) => x.toFixed(3)).join(",")}` : null;
+  const { baseline, acknowledge } = useBaseline(frame, tplKey);
+  const checkinStart = baseline.active?.start ?? null;
+  const [prevCheckin, setPrevCheckin] = useState<number | null>(null);
+  if (checkinStart !== prevCheckin) {
+    setPrevCheckin(checkinStart);
+    if (checkinStart != null && baseline.baseline != null && baseline.current != null) {
+      const d = baseline.current - baseline.baseline;
+      notify(`Check-in suggested · ${who}'s heart rate ${Math.abs(d).toFixed(0)} bpm ${d < 0 ? "below" : "above"} their normal for 30 s · ${dev}`, "bad");
+    } else if (checkinStart == null && prevCheckin != null) log(`${who}'s heart rate back within their normal range`, "ok");
+  }
+  const hrRaised = (state?.sim_hr_offset ?? 0) !== 0;
+  const toggleHr = () => run("heart rate", async () => {
+    await api.simHr(hrRaised ? 0 : 30);
+    log(hrRaised ? "Simulation · heart rate restored" : "Simulation · heart rate raised by 30 bpm", "warn");
+  });
+
   useEffect(() => {
     document.title = lv.unknownWearer ? "⚠ Unknown wearer · Biotrix" : lv.banner.label === "Band off wrist" ? "Band off wrist · Biotrix" : "Biotrix · Reference Client for Sensor Bio V2";
   }, [lv.unknownWearer, lv.banner.label]);
@@ -320,6 +341,9 @@ export default function CommandCenter() {
             timeline={<ConfidenceTimeline samples={history} threshold={state?.verify_threshold ?? 60} />}
             side={<>
               <VerdictBreakdown frame={frame} state={state} />
+              <FlaggedTime chain={ws.chain} />
+              <BaselineCheck s={baseline} who={who} onAck={() => { if (frame) { acknowledge(frame.timestamp_ms); log(`${who} checked in`, "ok"); } }}
+                demo={sim ? { raised: hrRaised, onToggle: toggleHr, disabled: disabled || busy === "heart rate" } : undefined} />
               <AuditLog chain={ws.chain} setChain={ws.setChain} pubKey={state?.public_key_hex} onExport={() => exportAudit(true)} exporting={exporting} />
             </>}
             actions={<>
