@@ -33,6 +33,10 @@ EMA_ALPHA = 0.5
 # Calibrated on SIM wearers: enrolled A -> ~97, imposter B (cos ~0.55) -> ~35.
 CONF_CEIL = 98.0
 CONF_POWER = 1.6
+# A pause in clean signal (motion gate, band off-wrist, or a stall in incoming samples) usually means the
+# band changed hands. After one, only beats from after the pause are compared, and the EMA restarts, so a
+# new wearer is judged on their own beats instead of decaying from the previous wearer's score.
+GAP_MS = 2000
 _SOS = butter(3, [0.5, 8.0], btype="bandpass", fs=FS, output="sos")
 
 
@@ -141,6 +145,12 @@ class SignalEngine:
         self.ema: Optional[float] = None
         self.last_sim: Optional[float] = None
         self.last_status = "ACQUIRING"
+        self.resume_t: Optional[float] = None  # only beats with foot >= this count after a pause
+        self.gap = False                        # a pause happened; restart the EMA on the next reading
+
+    def _mark_gap(self, t: float) -> None:
+        self.resume_t = t
+        self.gap = True
 
     def clear_template(self) -> None:
         self.template = None
@@ -155,6 +165,10 @@ class SignalEngine:
         self.add_samples(n["samples"], n["snr_db"], n["hr_bpm"])
 
     def add_samples(self, samples, snr_db=None, hr_bpm=None) -> None:
+        if samples and self.buf:
+            first = min(t for t, _ in samples)
+            if first - self.buf[-1][0] > GAP_MS:   # samples stopped arriving (band off, BLE drop)
+                self._mark_gap(float(first))
         for t, v in samples:
             self.buf.append((float(t), float(v)))
         if not self.buf:
@@ -288,7 +302,10 @@ class SignalEngine:
         gated = snr_eff is not None and snr_eff < self.snr_gate_db
         beats = self._beats(tg, y)
         self._add_history(beats, now, snr_ok=not gated)
-        win = [b for ft, et, b in beats if ft >= now - 5000]
+        if gated:
+            self._mark_gap(now)
+        start = now - 5000 if self.resume_t is None else max(now - 5000, self.resume_t)
+        win = [b for ft, et, b in beats if ft >= start]
         if win:
             out["live_beat"] = [round(float(v), 3) for v in zscore(np.mean(win, axis=0))]
         durs = [(et - ft) / 1000 for ft, et, _ in beats if ft >= now - 5000]
@@ -304,10 +321,19 @@ class SignalEngine:
         elif gated:
             out["status"] = "MOTION_GATED"
         elif len(win) < 2:
-            out["status"] = "NO_PULSE"
+            if not beats:
+                self._mark_gap(now)              # nothing pulse-like in the buffer: off-wrist
+                out["status"] = "NO_PULSE"
+            else:
+                out["status"] = "ACQUIRING" if self.gap else "NO_PULSE"   # settling after a pause
+            if self.gap:
+                out["confidence"] = None
         elif self.template is None:
             out["status"] = "NOT_ENROLLED"
         else:
+            if self.gap:                         # first clean reading after a pause: judge it fresh
+                self.ema = None
+                self.gap = False
             tp = self.template
             live = zscore(np.mean(win, axis=0))
             sim = cosine(tp.R @ live, tp.v_proj)
