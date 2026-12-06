@@ -6,9 +6,12 @@ import { TONE, type Tone } from "@/lib/colors";
 import { MOCK } from "@/lib/config";
 import { useWearerSocket, type Conn } from "@/hooks/useWearerSocket";
 import { useCohort } from "@/hooks/useCohort";
-import { buildParticipants, fmtMoney, LIVE_SUBJ, STUDY_ID, studyKpis, subjId, VALUE_PER_PARTICIPANT, type Participant } from "@/lib/study";
+import { buildParticipants, fmtMoney, LIVE_SUBJ, STUDY_ID, studyKpis, subjId, TIER_LABEL, TIER_TONE, type Participant } from "@/lib/study";
 import type { State, SwapResult } from "@/lib/types";
-import { ChainStrip } from "@/components/live/ChainStrip";
+import { AuditLog } from "@/components/live/AuditLog";
+import { ConfidenceTimeline } from "@/components/live/ConfidenceTimeline";
+import { VerdictBreakdown } from "@/components/live/VerdictBreakdown";
+import { useHistory } from "@/hooks/useHistory";
 import { Btn } from "@/components/ui/Btn";
 import { Pill } from "@/components/ui/Tag";
 import { CohortPanel, type CohortView } from "./CohortPanel";
@@ -34,6 +37,26 @@ function Kpi({ label, short, value, sub, tone }: { label: string; short: string;
   );
 }
 
+function HealthScore({ score, tier }: { score: number | null; tier: Participant["tier"] }) {
+  const t = TONE[TIER_TONE[tier]];
+  const r = 17, c = 2 * Math.PI * r, k = score == null ? 0 : score / 100;
+  return (
+    <div className="card flex min-w-[210px] shrink-0 items-center gap-3 rounded-lg px-3 py-1.5" title="Study health = 50% attributable hours + 30% wear time + 20% last-72h coverage">
+      <svg width="44" height="44" viewBox="0 0 44 44" className="shrink-0 -rotate-90">
+        <circle cx="22" cy="22" r={r} fill="none" stroke="#E2E8F0" strokeWidth="5" />
+        <circle cx="22" cy="22" r={r} fill="none" stroke={score == null ? "#E2E8F0" : t.fg} strokeWidth="5" strokeLinecap="round" strokeDasharray={`${c * k} ${c}`} />
+      </svg>
+      <div className="min-w-0">
+        <div className="text-[11px] text-slate-500">Study health</div>
+        <div className="flex items-baseline gap-2">
+          <span className="mono text-xl font-semibold leading-tight text-slate-900">{score ?? "—"}<span className="text-xs text-slate-400">/100</span></span>
+          {score != null && <span className="text-[11px] font-semibold" style={{ color: t.text }}>{TIER_LABEL[tier]}</span>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function ConnBadge({ conn, mode }: { conn: Conn; mode: State["mode"] | undefined }) {
   const ok = conn === "open";
   const tone: Tone = !ok ? (conn === "connecting" ? "warn" : "bad") : mode === "LIVE" ? "ok" : "accent";
@@ -50,10 +73,11 @@ function download(name: string, data: unknown) {
 
 export default function CommandCenter() {
   const ws = useWearerSocket();
-  const { cohort, loading } = useCohort(true);
+  const { cohort, loading, error: cohortError, reload: reloadCohort } = useCohort(true);
   const { state, frame } = ws;
+  const history = useHistory(frame);
   const [tab, setTab] = useState<"live" | "study">("live");
-  const [view, setView] = useState<CohortView>("grid");
+  const [view, setView] = useState<CohortView>("adherence");
   const [selected, setSelected] = useState(LIVE_SUBJ);
   const [swap, setSwap] = useState<SwapResult | null>(null);
   const [feed, setFeed] = useState<FeedItem[]>([]);
@@ -254,27 +278,33 @@ export default function CommandCenter() {
         /* ---------- Tab 1: Live Wearer Auth ---------- */
         <main className="mx-auto flex min-h-0 w-full max-w-[1600px] flex-1 flex-col gap-3">
           <LiveAuth frame={frame} state={state} frameRef={ws.frameRef} templateRef={ws.templateRef}
+            timeline={<ConfidenceTimeline samples={history} threshold={state?.verify_threshold ?? 60} />}
+            side={<>
+              <VerdictBreakdown frame={frame} state={state} />
+              <AuditLog chain={ws.chain} setChain={ws.setChain} pubKey={state?.public_key_hex} onExport={() => exportAudit(true)} exporting={exporting} />
+            </>}
             actions={<>
-              <BigAction variant="primary" sub="Lock a cancelable biometric template" onClick={enroll} disabled={disabled || busy === "enroll"}>{busy === "enroll" ? "Enrolling…" : "Enroll Wearer"}</BigAction>
+              <BigAction variant="primary" sub="Lock a cancelable pulse template" onClick={enroll} disabled={disabled || busy === "enroll"}>{busy === "enroll" ? "Enrolling…" : "Enroll wearer"}</BigAction>
               <BigAction sub="Shareable heartbeat card" onClick={() => setPulseOpen(true)} disabled={!ws.template}>Pulse Art</BigAction>
-              <BigAction variant="danger" sub={state?.sim_wearer === "B" ? "Give the band back to SUBJ-01" : "Hand the band to another wearer"} onClick={bandSwap} disabled={disabled || !sim}>{state?.sim_wearer === "B" ? "Restore Wearer" : "Trigger Swap"}</BigAction>
-              <BigAction variant="warn" sub="Inject 4 s of motion artefact" onClick={motionBurst} disabled={disabled || !sim}>Motion Burst</BigAction>
+              <BigAction variant="danger" sub={state?.sim_wearer === "B" ? "Give the band back to SUBJ-01" : "Demo: hand the band to someone else"} onClick={bandSwap} disabled={disabled || !sim}>{state?.sim_wearer === "B" ? "Restore wearer" : "Simulate swap"}</BigAction>
+              <BigAction variant="warn" sub="Demo: 4 s of movement noise" onClick={motionBurst} disabled={disabled || !sim}>Simulate motion</BigAction>
             </>} />
-          <ChainStrip chain={ws.chain} setChain={ws.setChain} pubKey={state?.public_key_hex} onExport={() => exportAudit(true)} exporting={exporting} />
         </main>
       ) : (
         /* ---------- Tab 2: 20-Band Study ---------- */
         <main className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
           <div className="flex min-w-0 shrink-0 gap-3">
-            <Kpi label="Study integrity" short="Integrity" value={ps.length ? `${kpi.integrity.toFixed(1)}%` : "—"} tone={integTone} sub="attributable worn hours" />
-            <Kpi label="Protected trial value" short="Protected value" value={fmtMoney(kpi.protectedValue - kpi.atRisk)} tone={kpi.atRisk ? "bad" : "ok"}
-              sub={kpi.atRisk ? `${fmtMoney(kpi.atRisk)} at risk` : `${fmtMoney(VALUE_PER_PARTICIPANT)} / participant`} />
-            <Kpi label="Active exceptions" short="Exceptions" value={String(kpi.exceptions)} tone={kpi.quarantined ? "bad" : kpi.flagged ? "warn" : "ok"}
-              sub={kpi.exceptions ? `${kpi.quarantined} quarantined · ${kpi.flagged} at risk` : "None open"} />
-            <Kpi label="Signed audit blocks" short="Signed blocks" value={blocks.toLocaleString()} tone="neutral" sub="Ed25519 · SHA-256" />
+            <HealthScore score={ps.length ? kpi.health : null} tier={kpi.healthTier} />
+            <Kpi label="Attributable worn hours" short="Attributable" value={ps.length ? `${kpi.integrity.toFixed(1)}%` : "—"} tone={integTone} sub="enrolled wearer" />
+            <Kpi label="Average wear time" short="Wear time" value={ps.length ? `${kpi.wear.toFixed(0)}%` : "—"} tone={kpi.wear && kpi.wear < 60 ? "warn" : "neutral"} sub="of 336 h" />
+            <Kpi label="Data coverage · last 72 h" short="Coverage 72h" value={ps.length ? `${kpi.coverage72.toFixed(0)}%` : "—"} tone={kpi.coverage72 && kpi.coverage72 < 50 ? "warn" : "neutral"} sub="hours with data" />
+            <Kpi label="Open issues" short="Issues" value={ps.length ? String(kpi.exceptions) : "—"} tone={kpi.quarantined ? "bad" : kpi.flagged ? "warn" : "ok"}
+              sub={kpi.exceptions ? `${kpi.quarantined} action · ${kpi.flagged} watch` : "None open"} />
+            <Kpi label="Trial value protected" short="Value" value={fmtMoney(kpi.protectedValue - kpi.atRisk)} tone={kpi.atRisk ? "bad" : "neutral"}
+              sub={kpi.atRisk ? `${fmtMoney(kpi.atRisk)} at risk` : `${blocks.toLocaleString()} signed records`} />
           </div>
           <div className="grid min-h-0 min-w-0 flex-1 grid-cols-[minmax(0,58fr)_minmax(0,42fr)] gap-3">
-            <CohortPanel view={view} setView={setView} ps={ps} cohort={cohort} loading={loading} selected={selected} onSelect={setSelected} swap={swap}
+            <CohortPanel view={view} setView={setView} ps={ps} cohort={cohort} loading={loading} error={cohortError} onRetry={reloadCohort} selected={selected} onSelect={setSelected} onAction={() => { /* inspector + issue panel follow selection */ }} swap={swap}
               liveLabel={state?.mode === "LIVE" ? "Live SDK" : state?.mode === "REPLAY" ? "Replay" : "Live"}
               action={<Btn small variant="primary" onClick={cohortSwap} disabled={!cohort || busy === "cohort swap"}>{busy === "cohort swap" ? "Simulating…" : "Simulate 14-day swap"}</Btn>} />
             <div className="grid min-h-0 min-w-0 grid-rows-[minmax(0,1fr)_auto] gap-3">
@@ -284,7 +314,7 @@ export default function CommandCenter() {
                   {sel?.live && <Btn small variant="ghost" onClick={() => setTab("live")}>View live pulse →</Btn>}
                 </div>
                 {sel && cohort
-                  ? <ParticipantSection p={sel} swap={swap} threshold={cohort.threshold} scores={sel.swap === "A" && swap ? swap.scores_a : cohort.bands[sel.idx].scores} />
+                  ? <ParticipantSection p={sel} swap={swap} threshold={cohort.threshold} days={cohort.days} cells={sel.swap === "A" && swap ? swap.cells_a : cohort.bands[sel.idx].cells} scores={sel.swap === "A" && swap ? swap.scores_a : cohort.bands[sel.idx].scores} />
                   : <div className="p-6 text-sm text-slate-400">{loading ? "Loading cohort…" : "Select a participant"}</div>}
               </section>
               <section className="card min-w-0 overflow-hidden rounded-xl">
