@@ -1,0 +1,10 @@
+fastapi
+uvicorn[standard]
+numpy
+scipy
+scikit-learn
+pandas
+cryptography
+httpx[http2]
+websockets
+pytest

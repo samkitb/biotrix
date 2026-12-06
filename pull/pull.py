@@ -32,19 +32,19 @@ def save(uid, name, data):
     (d / f"{name}.json").write_text(json.dumps(data))
 
 def paged(path, uid):
-    """last-timestamp paging for biometrics/steps/activities"""
-    rows, last = [], None
-    for _ in range(200):
-        d = get(path, user_id=uid, limit=500, **({"last-timestamp": last} if last else {}))
-        if not d or "_error" in d: return d if not rows else rows
+    """oldest-first paging: last-timestamp=0 for page 1, then max timestamp of previous page"""
+    rows, last = [], 0
+    for _ in range(500):
+        d = get(path, user_id=uid, limit=500, **{"last-timestamp": last})
+        if d is None: break
+        if isinstance(d, dict) and "_error" in d: return d if not rows else rows
         items = d if isinstance(d, list) else next((v for v in d.values() if isinstance(v, list)), [])
         if not items: break
         rows += items
-        ts = [i.get("timestamp_ms") or i.get("timestamp") for i in items if isinstance(i, dict)]
-        ts = [t for t in ts if t]
-        if not ts or min(ts) == last: break
-        last = min(ts)
-    return rows
+        ts = [i.get(k) for i in items if isinstance(i, dict) for k in ("timestamp", "timestamp_ms") if i.get(k)]
+        if not ts or max(ts) <= last: break
+        last = max(ts)
+    return rows or None
 
 def main():
     ids = get("/v1/organizations/users/ids")
@@ -73,12 +73,16 @@ def main():
                 r = get(path, user_id=uid, date=ds)
                 if r is not None: daily[k].append({"date": ds, "data": r})
         for k, v in daily.items(): save(uid, k, v or None)
-        # high-frequency stream, one request per day (deprecated endpoint, may 4xx)
+        # high-frequency stream: max 6h per call; skip users with no device
         hf = []
-        for d in days:
-            s = int(dt.datetime.combine(d, dt.time.min, dt.timezone.utc).timestamp() * 1000)
-            r = get("/v1/timeseries/biometrics/cm", user_id=uid, start_timestamp_ms=s, end_timestamp_ms=s + 86400000 - 1)
-            if r is not None: hf.append({"date": d.isoformat(), "data": r})
+        dev = json.loads((OUT / uid / "device_info.json").read_text()) if (OUT / uid / "device_info.json").exists() else {}
+        if dev.get("devices"):
+            for d in days:
+                s0 = int(dt.datetime.combine(d, dt.time.min, dt.timezone.utc).timestamp() * 1000)
+                for h in range(4):
+                    a0 = s0 + h * 21600000
+                    r = get("/v1/timeseries/biometrics/cm", user_id=uid, start_timestamp_ms=a0, end_timestamp_ms=a0 + 21600000 - 1)
+                    if r is not None and "_error" not in r: hf.append({"start_ms": a0, "data": r})
         save(uid, "timeseries_cm", hf or None)
         print(f"[{n}/{len(ids)}] {uid} done", flush=True)
 

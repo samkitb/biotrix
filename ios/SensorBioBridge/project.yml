@@ -1,0 +1,40 @@
+name: SensorBioBridge
+options:
+  bundleIdPrefix: com.hackthewaveform
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+packages:
+  SensorBioSDK:
+    url: https://github.com/GetSensr-io/mobile_sensorbio_sdk_ios_binary.git
+    exactVersion: 4.3.1
+targets:
+  SensorBioBridge:
+    type: application
+    platform: iOS
+    sources: [Sources]
+    dependencies:
+      - package: SensorBioSDK
+        product: SensorBioSDK
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.hackthewaveform.sensorbiobridge
+        SWIFT_VERSION: "6.0"
+        SWIFT_STRICT_CONCURRENCY: minimal
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Automatic
+        GENERATE_INFOPLIST_FILE: YES
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+    info:
+      path: Sources/Info.plist
+      properties:
+        CFBundleDisplayName: WaveBridge
+        UILaunchScreen: {}
+        UIBackgroundModes: [bluetooth-central]
+        NSBluetoothAlwaysUsageDescription: WaveBridge connects to your Sensor Bio band to stream live pulse data to the Wearer Integrity dashboard.
+        NSBluetoothPeripheralUsageDescription: WaveBridge connects to your Sensor Bio band.
+        NSLocalNetworkUsageDescription: WaveBridge sends live pulse data to the Wearer Integrity backend on your laptop.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+          NSAllowsArbitraryLoads: true
