@@ -61,7 +61,8 @@ export function AuditLog({ chain, setChain, pubKey, onExport, exporting }: {
       if (!s) return true;
       return String(b.index).includes(s) || b.block_hash.includes(s) || STATUS_LABEL[b.status].toLowerCase().includes(s) || PLAIN[b.status].toLowerCase().includes(s);
     });
-    return newestFirst ? r.slice().reverse() : r;
+    // Render at most the 300 records nearest the chosen end; search reaches the full in-memory chain.
+    return newestFirst ? r.slice(-300).reverse() : r.slice(0, 300);
   }, [chain, q, filter, newestFirst]);
 
   const tamper = async () => {

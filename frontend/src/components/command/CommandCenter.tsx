@@ -10,6 +10,7 @@ import { buildParticipants, fmtMoney, LIVE_SUBJ, STUDY_ID, studyKpis, subjId, TI
 import type { State, SwapResult } from "@/lib/types";
 import { AuditLog } from "@/components/live/AuditLog";
 import { ConfidenceTimeline } from "@/components/live/ConfidenceTimeline";
+import { FlaggedTime } from "@/components/live/FlaggedTime";
 import { VerdictBreakdown } from "@/components/live/VerdictBreakdown";
 import { useHistory } from "@/hooks/useHistory";
 import { liveView } from "@/lib/liveStatus";
@@ -320,6 +321,7 @@ export default function CommandCenter() {
             timeline={<ConfidenceTimeline samples={history} threshold={state?.verify_threshold ?? 60} />}
             side={<>
               <VerdictBreakdown frame={frame} state={state} />
+              <FlaggedTime chain={ws.chain} />
               <AuditLog chain={ws.chain} setChain={ws.setChain} pubKey={state?.public_key_hex} onExport={() => exportAudit(true)} exporting={exporting} />
             </>}
             actions={<>
