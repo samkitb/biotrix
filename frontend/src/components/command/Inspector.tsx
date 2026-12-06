@@ -2,7 +2,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import type { MutableRefObject } from "react";
 import { C, statusTone, TONE, type Tone } from "@/lib/colors";
-import { TIER_LABEL, TIER_TONE, type Participant } from "@/lib/study";
+import { fmtHour, TIER_LABEL, TIER_TONE, type Participant } from "@/lib/study";
 import type { Frame, State, SwapResult } from "@/lib/types";
 import { PulseGhost } from "@/components/live/PulseGhost";
 import { Pill } from "@/components/ui/Tag";
@@ -67,7 +67,11 @@ export function LiveSection({ frame, state, frameRef, templateRef }: {
   );
 }
 
-export function ParticipantSection({ p, swap, threshold, scores }: { p: Participant; swap: SwapResult | null; threshold: number; scores: (number | null)[] }) {
+export function ParticipantSection({ p, swap, threshold, scores, cells, days }: { p: Participant; swap: SwapResult | null; threshold: number; scores: (number | null)[]; cells: string; days: string[] }) {
+  // Evidence: the strongest flagged hours, so every flag links back to the signal behind it.
+  const evidence = cells.split("").map((c, h) => ({ c, h, s: scores[h] }))
+    .filter((x) => x.c === "2" || x.c === "4").sort((a, b) => (b.s ?? 0) - (a.s ?? 0)).slice(0, 5);
+  const shortDays = p.daily.filter((h) => h < 8).length;
   const tone = TIER_TONE[p.tier];
   const color = TONE[tone].fg;
   const report = p.swap && swap ? swap.report : null;
@@ -100,7 +104,33 @@ export function ParticipantSection({ p, swap, threshold, scores }: { p: Particip
         </svg>
         <div className="mt-1 flex justify-between text-[11px] text-slate-400"><span>Week 1 · baseline</span><span>Week 2 · test</span></div>
       </div>
-      <div className="text-xs text-slate-500">Status reason: <span className="font-medium" style={{ color: TONE[tone].text }}>{p.reason}</span></div>
+      <div className="text-xs text-slate-500">Why: <span className="font-medium" style={{ color: TONE[tone].text }}>{p.reason}</span></div>
+      <div className="grid grid-cols-2 gap-2.5">
+        <div className="rounded-lg border border-slate-200 bg-white p-2.5">
+          <div className="mb-1.5 text-[11px] font-medium text-slate-500">Device &amp; data</div>
+          <dl className="grid grid-cols-[1fr_auto] gap-y-1 text-xs">
+            <dt className="text-slate-500">Last data</dt><dd className="mono text-slate-800">{fmtHour(days, p.lastWornHour)}</dd>
+            <dt className="text-slate-500">Longest gap</dt><dd className="mono" style={{ color: p.longestGapH > 24 ? TONE.warn.text : "#1E293B" }}>{p.longestGapH} h</dd>
+            <dt className="text-slate-500">Days under 8 h</dt><dd className="mono" style={{ color: shortDays > 3 ? TONE.warn.text : "#1E293B" }}>{shortDays} / 14</dd>
+            <dt className="text-slate-500">Last 72 h worn</dt><dd className="mono text-slate-800">{p.wornLast72} h</dd>
+          </dl>
+        </div>
+        <div className="min-w-0 rounded-lg border border-slate-200 bg-white p-2.5">
+          <div className="mb-1.5 flex justify-between text-[11px] font-medium text-slate-500"><span>Evidence · top flagged hours</span><span className="mono">{p.flaggedHours} total</span></div>
+          {evidence.length ? (
+            <ul className="space-y-1 text-xs">
+              {evidence.map((e) => (
+                <li key={e.h} className="flex min-w-0 items-center justify-between gap-2">
+                  <span className="mono truncate text-slate-700">{fmtHour(days, e.h)}</span>
+                  <span className="mono shrink-0" style={{ color: e.c === "4" ? TONE.bad.text : TONE.warn.text }}>
+                    {e.s == null ? "—" : `${(e.s / threshold).toFixed(1)}× thr`}{e.c === "4" ? " · swap" : ""}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : <div className="text-xs text-slate-400">No flagged hours.</div>}
+        </div>
+      </div>
       {report && (
         <div className="rounded-lg border border-red-200 bg-red-50/60 p-3">
           <div className="mb-1 text-xs font-semibold text-red-700">Forensic audit report · {report.title}</div>
