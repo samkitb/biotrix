@@ -1,29 +1,11 @@
 "use client";
 import { motion } from "framer-motion";
 import type { MutableRefObject, ReactNode } from "react";
-import { TONE, type Tone } from "@/lib/colors";
+import { TONE } from "@/lib/colors";
+import type { LiveView } from "@/lib/liveStatus";
 import type { Frame, State } from "@/lib/types";
+import { BandStatus } from "@/components/live/BandStatus";
 import { PulseGhost } from "@/components/live/PulseGhost";
-
-type Banner = { label: string; sub: string; tone: Tone };
-
-/** Three-level alerting (on track / watch / action needed) to avoid alarm fatigue: only a real mismatch goes solid red. */
-function banner(frame: Frame | null, thr: number): Banner {
-  const conf = frame?.confidence ?? null;
-  switch (frame?.status) {
-    case "VERIFIED":
-      return conf != null && conf < thr + 15
-        ? { label: "Verified · watch", sub: "Match is holding but close to the threshold", tone: "warn" }
-        : { label: "Verified", sub: "Pulse shape matches the enrolled wearer", tone: "ok" };
-    case "UNVERIFIED_WEARER": return { label: "Different wearer detected", sub: "Pulse shape no longer matches · new records are quarantined", tone: "bad" };
-    case "MOTION_GATED": return { label: "Paused · motion", sub: "Signal too noisy to judge · no alarm raised", tone: "warn" };
-    case "NOT_ENROLLED": return { label: "Not enrolled", sub: "Enroll the wearer to lock a pulse template", tone: "neutral" };
-    case "NO_PULSE": return { label: "No pulse", sub: "Band off-wrist or no PPG signal", tone: "neutral" };
-    default: return frame?.participant_id
-      ? { label: "Re-checking wearer", sub: "Signal is back · comparing fresh beats to the enrolled pulse", tone: "neutral" }
-      : { label: "Acquiring", sub: "Locking onto the PPG signal…", tone: "neutral" };
-  }
-}
 
 function Metric({ label, value, unit, hint }: { label: string; value: string; unit?: string; hint: string }) {
   return (
@@ -34,19 +16,21 @@ function Metric({ label, value, unit, hint }: { label: string; value: string; un
   );
 }
 
-export function LiveAuth({ frame, state, frameRef, templateRef, actions, timeline, side }: {
-  frame: Frame | null; state: State | null; frameRef: MutableRefObject<Frame | null>; templateRef: MutableRefObject<number[] | null>;
+export function LiveAuth({ frame, state, view, frameRef, templateRef, actions, timeline, side }: {
+  frame: Frame | null; state: State | null; view: LiveView; frameRef: MutableRefObject<Frame | null>; templateRef: MutableRefObject<number[] | null>;
   actions: ReactNode; timeline: ReactNode; side: ReactNode;
 }) {
   const thr = state?.verify_threshold ?? 60;
-  const b = banner(frame, thr);
+  const b = view.banner;
   const t = TONE[b.tone];
   const alarm = b.tone === "bad";
-  const conf = frame?.confidence;
-  const pid = frame?.participant_id ?? "SUBJ-01";
+  const n = view.showNumbers ? frame : null;
+  const conf = n?.confidence;
+  const pid = view.pid ?? "not enrolled";
   return (
     <div className="grid min-h-0 min-w-0 flex-1 grid-cols-[minmax(0,1fr)_380px] gap-3 2xl:grid-cols-[minmax(0,1fr)_420px]">
       <div className="flex min-h-0 min-w-0 flex-col gap-3">
+        <BandStatus view={view} />
         {/* Status banner: soft for normal states, solid only for an action-needed mismatch */}
         <motion.div key={b.label} initial={{ opacity: 0.6 }} animate={{ opacity: 1 }}
           className={`flex min-w-0 shrink-0 items-center gap-6 rounded-xl px-5 py-3 [@media(max-height:900px)]:py-2 ${alarm ? "alarm-pulse" : ""}`}
@@ -58,14 +42,14 @@ export function LiveAuth({ frame, state, frameRef, templateRef, actions, timelin
               <span className="truncate text-[28px] font-bold leading-none tracking-tight [@media(max-height:900px)]:text-[22px]" style={{ color: alarm ? "#FFFFFF" : t.text }}>{b.label}</span>
             </div>
             <div className="mt-1 truncate text-sm [@media(max-height:900px)]:text-xs" style={{ opacity: alarm ? 0.9 : 1, color: alarm ? undefined : "#475569" }}>
-              {b.sub} · <span className="font-medium">{pid}</span>{frame?.simulated ? " · simulated signal" : ""}
+              {b.sub}
             </div>
           </div>
           {!alarm && (
             <div className="hidden min-w-0 items-end gap-6 xl:flex">
-              <Metric label="Pulse match" value={frame?.similarity == null ? "—" : frame.similarity.toFixed(2)} hint="Cosine similarity of live beat vs enrolled template (1.00 = identical)" />
-              <Metric label="Signal" value={frame?.snr_db == null ? "—" : frame.snr_db.toFixed(0)} unit="dB" hint="Signal-to-noise ratio of the PPG" />
-              <Metric label="Heart rate" value={frame?.hr_bpm == null ? "—" : frame.hr_bpm.toFixed(0)} unit="bpm" hint="Current heart rate" />
+              <Metric label="Pulse match" value={n?.similarity == null ? "—" : n.similarity.toFixed(2)} hint="Cosine similarity of live beat vs enrolled template (1.00 = identical)" />
+              <Metric label="Signal" value={n?.snr_db == null ? "—" : n.snr_db.toFixed(0)} unit="dB" hint="Signal-to-noise ratio of the PPG" />
+              <Metric label="Heart rate" value={n?.hr_bpm == null ? "—" : n.hr_bpm.toFixed(0)} unit="bpm" hint="Current heart rate" />
             </div>
           )}
           <div className="shrink-0 pl-6 text-right" style={{ borderLeft: `1px solid ${alarm ? "rgba(255,255,255,0.35)" : "#E2E8F0"}` }}>

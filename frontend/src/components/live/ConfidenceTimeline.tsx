@@ -5,8 +5,8 @@ import type { Sample } from "@/hooks/useHistory";
 
 const WINDOWS = [{ ms: 60_000, label: "1 min" }, { ms: 5 * 60_000, label: "5 min" }, { ms: 10 * 60_000, label: "10 min" }];
 const STATUS_TEXT: Record<string, string> = {
-  VERIFIED: "Verified", UNVERIFIED_WEARER: "Wearer mismatch", MOTION_GATED: "Motion gated",
-  NOT_ENROLLED: "Not enrolled", NO_PULSE: "No pulse", ACQUIRING: "Acquiring",
+  VERIFIED: "Verified", UNVERIFIED_WEARER: "Unknown wearer", MOTION_GATED: "Paused · motion",
+  NOT_ENROLLED: "Not enrolled", NO_PULSE: "Off wrist", ACQUIRING: "Checking",
 };
 
 /** Match confidence over time with the threshold line and a status ribbon underneath. */

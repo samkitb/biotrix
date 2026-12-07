@@ -1,11 +1,12 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { MOCK, WS_URL } from "@/lib/config";
+import { API_URL, MOCK, WS_URL } from "@/lib/config";
 import { mockSubscribe } from "@/lib/mock";
 import type { Block, Frame, Hello, State } from "@/lib/types";
 
 export type Conn = "connecting" | "open" | "offline";
-const MAX_BLOCKS = 200;
+/** Matches the backend's chain length (config.MAX_BLOCKS), so flagged-time totals cover the whole session (~2.8 h). */
+const MAX_BLOCKS = 2000;
 
 export function useWearerSocket() {
   const [conn, setConn] = useState<Conn>(MOCK ? "open" : "connecting");
@@ -27,6 +28,16 @@ export function useWearerSocket() {
       if (m.type === "hello") {
         setState(m.state);
         setChain(m.chain.slice().sort((a, b) => a.index - b.index));
+        // hello carries only the last 30 records: backfill the rest so totals survive a page reload.
+        if (!MOCK) fetch(`${API_URL}/api/chain?limit=${MAX_BLOCKS}`).then((r) => (r.ok ? r.json() : null)).then((d: { blocks?: Block[] } | null) => {
+          if (closed || !d?.blocks?.length) return;
+          setChain((c) => {
+            const by = new Map<number, Block>();
+            for (const b of d.blocks!) by.set(b.index, b);
+            for (const b of c) by.set(b.index, b);
+            return [...by.values()].sort((a, b) => a.index - b.index).slice(-MAX_BLOCKS);
+          });
+        }).catch(() => { /* backfill is best-effort */ });
         templateRef.current = m.template_beat;
         setTemplate(m.template_beat);
       } else if (m.type === "frame") {
