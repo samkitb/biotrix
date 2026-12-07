@@ -44,6 +44,7 @@ class Sim:
         self.n = 0                    # sample counter
         self.phase = 0.0
         self.rr = 0.9
+        self.hr_offset = 0.0         # stage demo: shift heart rate via /api/sim/hr (baseline check-in)
         self._new_beat()
         self.burst_until_ms = 0.0
         self.random_bursts = False   # stage demo: motion only via /api/sim/motion
@@ -51,7 +52,7 @@ class Sim:
     def _new_beat(self) -> None:
         self._active = self.wearer
         w = WEARERS[self._active]
-        hr = w["hr"] + self.rng.uniform(-3, 3)
+        hr = w["hr"] + self.hr_offset + self.rng.uniform(-3, 3)
         self.rr = 60.0 / hr * (1 + self.rng.uniform(-0.04, 0.04))
 
     def set_wearer(self, w: str) -> None:
@@ -92,7 +93,7 @@ class Sim:
                 self._new_beat()
         self.cursor_ms = t0 + PACKET_SAMPLES * 1000.0 / FS
         snr = (4 + self.rng.gauss(0, 1)) if burst_any else (18 + self.rng.gauss(0, 1.5))
-        hr = WEARERS[self._active]["hr"]
+        hr = WEARERS[self._active]["hr"] + self.hr_offset
         return {"type": "ppg", "device_id": DEVICE_ID, "samples": samples,
                 "snr_db": round(snr, 2), "hr_bpm": round(hr + self.rng.uniform(-2, 2), 1)}
 

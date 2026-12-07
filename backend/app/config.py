@@ -53,4 +53,8 @@ BRIDGE_SECRET = _bridge_secret()
 FS = 50
 DEFAULT_VERIFY_THRESHOLD = 60.0
 DEFAULT_SNR_GATE_DB = 10.0
+# Pulse-shape cosine (live 5 s mean beat vs. enrolled beat) that maps to the verify threshold (confidence 60).
+# Look-alike wrists score ~0.95-0.99, so this must sit high. Calibrate per band/cohort with
+# `python -m tools.eval_identity --recording ...` and set MATCH_COS in ../.env.
+MATCH_COS = float(os.environ.get("MATCH_COS", "0.985"))
 MAX_BLOCKS = 2000
