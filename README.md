@@ -9,7 +9,7 @@ Biotrix answers that on every heartbeat, from the band's own raw PPG signal, and
 
 🥈 **2nd place · Hack the Waveform** (SHP × Sensor Bio, Austin, Dec 2026)
 
-[Quick start](#quick-start) · [How it works](#how-it-works) · [Live demo script](#3-minute-demo-script) · [Devpost](TODO_DEVPOST_URL)
+[Quick start](#quick-start) · [How it works](#how-it-works) · [Live demo script](#3-minute-demo-script) · [Devpost](https://devpost.com/software/biotrix)
 
 </div>
 
@@ -212,8 +212,7 @@ We would rather you hear these from us.
 
 | Name | GitHub | LinkedIn |
 |---|---|---|
-| TODO_NAME | [TODO](https://github.com/TODO) | [TODO](https://www.linkedin.com/in/TODO) |
-| TODO_NAME | [TODO](https://github.com/TODO) | [TODO](https://www.linkedin.com/in/TODO) |
+| Samkit Bothra | [samkitb](https://github.com/samkitb) | [samkit-bothra](https://www.linkedin.com/in/samkit-bothra/) |
 
 ## Acknowledgements
 
