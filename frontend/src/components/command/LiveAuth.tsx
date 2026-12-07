@@ -19,7 +19,9 @@ function banner(frame: Frame | null, thr: number): Banner {
     case "MOTION_GATED": return { label: "Paused · motion", sub: "Signal too noisy to judge · no alarm raised", tone: "warn" };
     case "NOT_ENROLLED": return { label: "Not enrolled", sub: "Enroll the wearer to lock a pulse template", tone: "neutral" };
     case "NO_PULSE": return { label: "No pulse", sub: "Band off-wrist or no PPG signal", tone: "neutral" };
-    default: return { label: "Acquiring", sub: "Locking onto the PPG signal…", tone: "neutral" };
+    default: return frame?.participant_id
+      ? { label: "Re-checking wearer", sub: "Signal is back · comparing fresh beats to the enrolled pulse", tone: "neutral" }
+      : { label: "Acquiring", sub: "Locking onto the PPG signal…", tone: "neutral" };
   }
 }
 

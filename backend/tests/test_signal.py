@@ -123,3 +123,49 @@ def test_different_salts_give_different_v_proj_and_reconstruction():
     assert not np.allclose(e1.template.v_proj, e2.template.v_proj)
     assert np.allclose(r1["template_beat"], r2["template_beat"], atol=1e-3)  # same beat, different projection
     assert np.linalg.norm(e1.template.v_proj) == pytest.approx(np.linalg.norm(e2.template.v_proj))
+
+
+def _enrolled(seed):
+    eng, sim = SignalEngine(), make_sim(seed=seed)
+    drive(eng, sim, 15)
+    eng.enroll(12, now_ms=sim.cursor_ms)
+    assert drive(eng, sim, 10)[-1]["status"] == "VERIFIED"
+    return eng, sim
+
+
+@pytest.mark.parametrize("seed", [1, 2, 3, 4, 5])
+def test_handoff_after_motion_judged_fresh(seed):
+    """Band handed over during movement: the first reading after the gate lifts is already red,
+    instead of decaying from the previous wearer's ~97 (old behaviour took ~6 more seconds)."""
+    eng, sim = _enrolled(seed)
+    sim.motion(4)
+    sim.set_wearer("B")
+    frames = drive(eng, sim, 16)
+    st = [f["status"] for f in frames]
+    last_gate = max(i for i, s in enumerate(st) if s == "MOTION_GATED")
+    after = frames[last_gate + 1:]
+    assert all(f["status"] != "VERIFIED" for f in after)
+    first_red = next(i for i, f in enumerate(after) if f["status"] == "UNVERIFIED_WEARER")
+    assert first_red <= 3
+    assert after[first_red]["confidence"] < 50
+
+
+@pytest.mark.parametrize("seed", [1, 2, 3, 4, 5])
+def test_motion_same_wearer_no_false_alarm(seed):
+    eng, sim = _enrolled(seed)
+    sim.motion(4)
+    frames = drive(eng, sim, 16)
+    assert all(f["status"] != "UNVERIFIED_WEARER" for f in frames)
+    assert frames[-1]["status"] == "VERIFIED" and frames[-1]["confidence"] >= 88
+
+
+def test_sample_stall_then_new_wearer_judged_on_new_beats():
+    """Band off-wrist / BLE drop: samples stop, then resume from a different wrist."""
+    eng, sim = _enrolled(3)
+    for _ in range(25):            # 5 s with no packets reaching the engine
+        sim.next_packet()
+    sim.set_wearer("B")
+    frames = drive(eng, sim, 10)
+    assert all(f["status"] != "VERIFIED" for f in frames)
+    first_red = next(i for i, f in enumerate(frames) if f["status"] == "UNVERIFIED_WEARER")
+    assert first_red <= 5 and frames[first_red]["confidence"] < 50
