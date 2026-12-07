@@ -9,11 +9,11 @@ Biotrix answers that on every heartbeat, from the band's own raw PPG signal, and
 
 🥈 **2nd place · Hack the Waveform** (SHP × Sensor Bio, Austin, Dec 2026)
 
-https://github.com/user-attachments/assets/3b2653a3-802e-4517-94bf-5119ba48454e
-
-[Quick start](#quick-start) · [How it works](#how-it-works) · [Live demo script](#3-minute-demo-script)
+[Quick start](#quick-start) · [How it works](#how-it-works) · [Live demo script](#3-minute-demo-script) · [Devpost](TODO_DEVPOST_URL)
 
 </div>
+
+https://github.com/user-attachments/assets/3b2653a3-802e-4517-94bf-5119ba48454e
 
 ---
 
@@ -23,6 +23,7 @@ Remote studies and decentralized clinical trials rely on wearables. They all sha
 
 - Pair a band once and any wrist produces valid-looking heart rate, with no alert.
 - Hand the band to a partner or a roommate and the dataset is silently corrupted.
+- The stakes are commercial too: wearable monitoring has the lowest data integrity of any remote trial tool (88.6%), and compliance drives about 24% of trial costs (PMC, 2025; IJAEM, 2025).
 - Regulated studies (FDA 21 CFR Part 11, ALCOA+) need data that is **attributable** to a person. Today a band can tell you it is on *a* wrist, not on the *right* wrist.
 
 Biotrix is built to fill that gap as a drop-in layer for Sensor Bio's SDK and API. This repository contains the working reference client, the verification backend and the iOS bridge.
@@ -51,25 +52,12 @@ A different person puts on the band. Within seconds the pulse shape stops matchi
 
 The web app is a **reference client**: it shows what a Sensor Bio customer gets when they read Biotrix's verification fields from the API they already use. It is not meant to be a standalone product.
 
-### Live Wearer Auth
-
-- **Pulse Ghost.** The enrolled template is a soft ghost. The live beat is drawn over it and the area between them shows how much the shape diverges.
-- **Status banner.** `Verified`, `Different wearer detected`, `Re-checking wearer` or `Motion gated`, with live confidence, signal quality (SNR) and heart rate.
-- **Band status.** Shows each link in the chain: iPhone bridge, band ID, on wrist, who is wearing it. A failing step explains what to do next.
-- **Why this verdict.** Shape match, signal quality, motion and plausible heart rate, each with its own pass or fail.
-- **Real-time alerts.** Band connects or disconnects, comes off the wrist, someone else puts it on, the owner is confirmed again.
-- **Flagged time.** How long the pulse did not match the enrolled wearer, as totals and an episode list, with a CSV export for study exclusion logs.
-- **Baseline check-in.** Compares the confirmed wearer's heart rate with their own baseline and prompts a human to check in. It is a prompt, not a diagnosis.
-- **Audit trail.** Searchable, filterable list of signed blocks, with **Tamper (demo)** and **Verify chain** to watch a break cascade.
+- **Pulse Ghost and live confidence.** The enrolled template is a soft ghost, the live beat is drawn over it, and the gap between them is the live match confidence next to signal quality and heart rate.
+- **Real-time swap quarantine.** A different wearer turns the banner red within seconds and new records are signed as *Quarantined*. Motion gating holds the verdict instead of guessing when the signal is bad.
+- **Tamper and verify audit trail.** Searchable list of Ed25519-signed blocks, with **Tamper (demo)** and **Verify chain** to watch a break cascade, plus an exportable 21 CFR Part 11-style audit record.
+- **20-Band Study.** Real 14-day data from 21 anonymised Sensor Bio bands, with adherence, wear time, data coverage and a participant inspector.
+- **Simulate 14-day swap.** Splices 24 h of one real band into another participant's record and shows whether the cohort model catches it.
 - **Pulse Art.** A shareable 1080×1350 card of the wearer's own heartbeat, rendered in the browser.
-
-### 20-Band Study
-
-- Real 14-day data from 21 anonymised Sensor Bio bands (SUBJ-01 to 20).
-- Study health score, attributable worn hours, wear time, data coverage, open issues, trial value protected.
-- Daily adherence grid, cards and an hourly heatmap, with a participant inspector (wear time, resting HR, HRV, integrity, anomaly score over 336 h).
-- Issue resolution with an exportable **21 CFR Part 11-style audit record**: signed blocks, public key, chain verification and anomaly report.
-- **Simulate 14-day swap** splices 24 h of one real band into another participant's record and shows whether the cohort model catches it.
 
 ## How it works
 
@@ -81,6 +69,8 @@ flowchart LR
   API -- "/ws/client" --> UI[Next.js reference client]
   API --> C[(Ed25519 audit chain)]
 ```
+
+**Stack:** Python (FastAPI), TypeScript (Next.js, React), Swift (iOS BLE bridge), WebSockets, Ed25519 / SHA-256
 
 **Live verification** ([`backend/app/signal_engine.py`](backend/app/signal_engine.py))
 1. Band-pass filter the raw PPG at 0.5–8 Hz.
@@ -217,6 +207,13 @@ We would rather you hear these from us.
 - No raw biometrics are stored. Templates exist only as revocable random projections.
 - Cohort data is anonymised (u01 to u21). Raw pulls and the ID map are gitignored and never leave the machine.
 - The SMS action in the study view is a UI demo and sends no messages.
+
+## Team
+
+| Name | GitHub | LinkedIn |
+|---|---|---|
+| TODO_NAME | [TODO](https://github.com/TODO) | [TODO](https://www.linkedin.com/in/TODO) |
+| TODO_NAME | [TODO](https://github.com/TODO) | [TODO](https://www.linkedin.com/in/TODO) |
 
 ## Acknowledgements
 
