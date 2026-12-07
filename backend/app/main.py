@@ -271,7 +271,7 @@ class ModeReq(BaseModel):
 
 class EnrollReq(BaseModel):
     participant_id: str = "PARTICIPANT 01"
-    seconds: int = 15
+    seconds: int = 30
     salt: Optional[str] = None
 
 
@@ -343,7 +343,7 @@ def _sim_enroll(req: "EnrollReq") -> dict:
 
     Previously enrollment captured whatever wearer was streaming, so enrolling while the sim was on
     B made the imposter the template (B then 'verified' at cosine 1.000). We now switch the sim back to
-    A and build the template from a clean, motion-free 20 s capture of wearer A in a scratch engine.
+    A and build the template from a clean, motion-free 35 s capture of wearer A in a scratch engine.
     """
     S.sim_wearer = "A"
     if S.sim:
@@ -352,7 +352,7 @@ def _sim_enroll(req: "EnrollReq") -> dict:
     scratch_sim.random_bursts = False
     scratch = SignalEngine(S.engine.verify_threshold, S.engine.snr_gate_db)
     t = 0.0
-    for _ in range(20 * 5):
+    for _ in range(35 * 5):
         scratch.add_packet(scratch_sim.next_packet())
         t = scratch_sim.cursor_ms
         if int(t) % 1000 == 0:

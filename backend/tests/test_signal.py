@@ -42,7 +42,7 @@ def test_swap_to_B_unverified_within_8s():
     assert drive(eng, sim, 10)[-1]["confidence"] >= 85
     sim.set_wearer("B")
     frames = drive(eng, sim, 8)
-    assert 25 <= frames[-1]["confidence"] <= 55
+    assert frames[-1]["confidence"] < 40
     assert frames[-1]["similarity"] < 0.8
     assert frames[-1]["status"] == "UNVERIFIED_WEARER"
 
@@ -56,7 +56,7 @@ def test_wearer_A_verified_B_quarantined_across_seeds(seed):
     assert a["status"] == "VERIFIED" and 88 <= a["confidence"] <= 98
     sim.set_wearer("B")
     b = drive(eng, sim, 10)[-1]
-    assert b["status"] == "UNVERIFIED_WEARER" and 25 <= b["confidence"] <= 55 and b["confidence"] < 60
+    assert b["status"] == "UNVERIFIED_WEARER" and b["confidence"] < 40
     sim.set_wearer("A")
     assert drive(eng, sim, 10)[-1]["status"] == "VERIFIED"
 
@@ -169,3 +169,23 @@ def test_sample_stall_then_new_wearer_judged_on_new_beats():
     assert all(f["status"] != "VERIFIED" for f in frames)
     first_red = next(i for i, f in enumerate(frames) if f["status"] == "UNVERIFIED_WEARER")
     assert first_red <= 5 and frames[first_red]["confidence"] < 50
+
+
+def test_match_confidence_maps_cutoff_to_threshold():
+    from app.signal_engine import match_confidence, match_cutoff
+    assert match_cutoff(0.995, 0.985) == 0.985
+    assert match_confidence(0.985, 0.995, 0.985) == pytest.approx(60.0, abs=0.5)
+    assert match_confidence(0.996, 0.995, 0.985) == 98.0
+    assert match_confidence(0.95, 0.995, 0.985) < 5           # a look-alike wrist at 0.95 is rejected
+    # The old ratio mapping accepted cosine 0.95 at ~93%; that is the real-band bug this replaces.
+    assert 98 * (0.95 / 0.995) ** 1.6 > 90
+    # A very noisy owner (own match 0.97) gets a cutoff 0.01 below their own match instead of constant alarms.
+    assert match_cutoff(0.97, 0.985) == pytest.approx(0.96)
+
+
+def test_lookalike_cohort_rejects_most_impostors():
+    """Four synthetic wearers with similar pulse shapes (cosine ~0.9-0.99): the old mapping accepted ~100%."""
+    from tools.eval_identity import synthetic
+    res = synthetic(4, seed=1, test_s=30)
+    assert res["false_accept"] < 0.6
+    assert res["false_reject"] < 0.35
