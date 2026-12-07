@@ -9,11 +9,9 @@ Biotrix answers that on every heartbeat, from the band's own raw PPG signal, and
 
 🥈 **2nd place · Hack the Waveform** (SHP × Sensor Bio, Austin, Dec 2026)
 
-<a href="https://raw.githubusercontent.com/samkitb/sensorbio-hackathon/main/docs/media/biotrix_reveal.mp4">
-  <img src="docs/media/biotrix_reveal_poster.png" alt="Watch the 61-second Biotrix reveal video" width="720">
-</a>
+https://github.com/user-attachments/assets/3b2653a3-802e-4517-94bf-5119ba48454e
 
-**[▶ Open the 61 s reveal video (mp4)](https://raw.githubusercontent.com/samkitb/sensorbio-hackathon/main/docs/media/biotrix_reveal.mp4)** · [Quick start](#quick-start) · [How it works](#how-it-works) · [Live demo script](#3-minute-demo-script)
+[Quick start](#quick-start) · [How it works](#how-it-works) · [Live demo script](#3-minute-demo-script)
 
 </div>
 
