@@ -15,6 +15,12 @@ Biotrix answers that on every heartbeat, from the band's own raw PPG signal, and
 
 https://github.com/user-attachments/assets/3b2653a3-802e-4517-94bf-5119ba48454e
 
+<p align="center">
+  <a href="https://samkitb.github.io/biotrix/film/"><img src="docs/media/biotrix_launch_poster.png" width="100%" alt="Watch the full Biotrix launch film (4:36, with captions)"></a>
+  <br>
+  <sub>Want the whole story? <a href="https://samkitb.github.io/biotrix/film/"><b>Watch the full launch film</b></a> (4:36, with captions): why PPG works as a biometric, the live demo, and the signed audit chain.</sub>
+</p>
+
 ---
 
 ## The problem
@@ -199,7 +205,7 @@ We would rather you hear these from us.
 | `ios/SensorBioBridge/` | iOS app that streams band PPG to `/ws/ingest` |
 | `pull/` | Sensor Bio API data pull and flatten scripts |
 | `tests/e2e_check.py` | End-to-end self-check |
-| `docs/` | Screenshots, reveal video and the [original hackathon pitch notes](docs/ORIGINAL_PITCH.md) |
+| `docs/` | Screenshots, reveal video, the [launch film page](https://samkitb.github.io/biotrix/film/) and the [original hackathon pitch notes](docs/ORIGINAL_PITCH.md) |
 | `CONTRACTS.md` | API and WebSocket contracts |
 
 ## Privacy and data handling
